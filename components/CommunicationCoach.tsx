@@ -1854,12 +1854,12 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
             <button
               type="button"
               onClick={openSuggestionsView}
-              aria-label="View Suggestions and Insights"
-              title="Suggestions & Insights"
+              aria-label="Open Suggestions"
+              title="Suggestions"
               className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2.5 text-xs font-semibold text-[#5b21b6] transition hover:bg-purple-100"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Insights</span>
+              <span className="text-[11px] sm:text-xs">Suggestions</span>
             </button>
 
             {scorecard && (
@@ -2070,7 +2070,7 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
                   className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50/70 px-3 py-2 text-xs font-semibold text-[#5b21b6] transition hover:bg-purple-100"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                  Suggestions &amp; Insights
+                  Suggestions
                 </button>
                 <Link
                   href="/dashboard"
@@ -3178,10 +3178,13 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
                 })}
               </div>
 
-              {typeof suggestions.avg_wpm === "number" && (() => {
-                const wpm = Math.round(suggestions.avg_wpm);
+              {(() => {
+                const rawWpm = suggestions.avg_wpm;
+                const wpm = typeof rawWpm === "number" ? Math.round(rawWpm) : null;
                 const speedLabel =
-                  wpm < 100
+                  wpm === null
+                    ? "Use Mic or a live Speak call to measure your pace"
+                    : wpm < 100
                     ? "Slow & careful"
                     : wpm <= 155
                     ? "Clear, natural pace"
@@ -3193,7 +3196,13 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
                       <p className="text-[11px] text-purple-900/80">{speedLabel}</p>
                     </div>
                     <span className="text-sm font-bold text-[#5b21b6]">
-                      ~{wpm} <span className="text-xs font-semibold">words/min</span>
+                      {wpm !== null ? (
+                        <>
+                          ~{wpm} <span className="text-xs font-semibold">words/min</span>
+                        </>
+                      ) : (
+                        <span className="text-xs font-semibold text-zinc-500">Not measured yet</span>
+                      )}
                     </span>
                   </div>
                 );
