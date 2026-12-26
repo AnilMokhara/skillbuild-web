@@ -2838,28 +2838,93 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
 
                       {(recentCallSummary.studentTalkPct !== null ||
                         recentCallSummary.avgWpm !== null) ? (
-                        <div className="mt-4 grid grid-cols-2 gap-2.5">
-                          {recentCallSummary.studentTalkPct !== null && (
-                            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 px-3 py-2.5 text-center">
-                              <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800/80">
-                                You Spoke
-                              </p>
-                              <p className="mt-0.5 text-lg font-bold text-emerald-800">
-                                {recentCallSummary.studentTalkPct}%
-                              </p>
-                            </div>
-                          )}
-                          {recentCallSummary.avgWpm !== null && (
-                            <div className="rounded-2xl border border-purple-100 bg-purple-50/70 px-3 py-2.5 text-center">
-                              <p className="text-[10px] font-semibold uppercase tracking-wide text-purple-800/80">
-                                Pace
-                              </p>
-                              <p className="mt-0.5 text-lg font-bold text-[#5b21b6]">
-                                ~{recentCallSummary.avgWpm} WPM
-                              </p>
-                            </div>
-                          )}
-                        </div>
+                        (() => {
+                        const stats = recentCallSummary;
+                        if (!stats) return null;
+                        const talkPct =
+                          stats.studentTalkPct !== null
+                            ? Math.max(0, Math.min(100, Math.round(stats.studentTalkPct)))
+                            : null;
+                        const coachPct = talkPct !== null ? 100 - talkPct : null;
+                        const talkTip =
+                          talkPct === null
+                            ? ""
+                            : activeMode === "viva"
+                            ? talkPct < 45
+                              ? "Try giving slightly longer answers."
+                              : talkPct <= 85
+                              ? "Good lead \u2014 nice answer length."
+                              : "Strong pitch \u2014 pause for follow-ups."
+                            : talkPct < 35
+                            ? "Try speaking in longer sentences."
+                            : talkPct <= 70
+                            ? "Good back-and-forth balance."
+                            : "You talked most \u2014 pause for replies too.";
+
+                        const wpm = stats.avgWpm;
+                        const speedLabel =
+                          wpm === null
+                            ? ""
+                            : wpm < 100
+                            ? "Slow & careful"
+                            : wpm <= 155
+                            ? "Clear, natural pace"
+                            : "Fast \u2014 slow down slightly";
+
+                        return (
+                          <div className="mt-4 space-y-2.5">
+                            {talkPct !== null && coachPct !== null && (
+                              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-3">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[11px] font-bold text-[#140d29]">
+                                    Talk Balance
+                                  </span>
+                                  <span className="inline-flex items-center gap-2 text-[11px] font-semibold">
+                                    <span className="inline-flex items-center gap-1 text-emerald-800">
+                                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                                      You {talkPct}%
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 text-[#5b21b6]">
+                                      <span className="h-2 w-2 rounded-full bg-purple-400" />
+                                      Coach {coachPct}%
+                                    </span>
+                                  </span>
+                                </div>
+                                <div
+                                  className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full bg-purple-200/80"
+                                  role="img"
+                                  aria-label={`You talked ${talkPct} percent and coach talked ${coachPct} percent`}
+                                >
+                                  <div
+                                    className="h-full bg-emerald-500 transition-all"
+                                    style={{ width: `${talkPct}%` }}
+                                  />
+                                </div>
+                                <p className="mt-1.5 text-[11px] font-medium text-emerald-900/90">
+                                  {talkTip}
+                                </p>
+                              </div>
+                            )}
+
+                            {wpm !== null && (
+                              <div className="flex items-center justify-between gap-3 rounded-2xl border border-purple-100 bg-purple-50/60 px-3 py-2.5">
+                                <div className="min-w-0">
+                                  <p className="text-[11px] font-bold text-[#140d29]">
+                                    Speaking Speed
+                                  </p>
+                                  <p className="text-[11px] text-purple-900/80">
+                                    {speedLabel}
+                                  </p>
+                                </div>
+                                <span className="shrink-0 text-sm font-bold text-[#5b21b6]">
+                                  ~{wpm}{" "}
+                                  <span className="text-[11px] font-semibold">words/min</span>
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()
                       ) : (
                         <div className="mt-4 rounded-2xl border border-purple-100 bg-purple-50/50 px-3 py-2.5 text-center text-xs font-medium text-purple-900">
                           {recentCallSummary.userTurns} spoken{" "}
