@@ -27,6 +27,7 @@ import {
   Volume2,
   Wand2,
   X,
+  Timer,
 } from "lucide-react";
 import LiveVoiceOverlay, {
   type LiveCallStats,
@@ -36,6 +37,7 @@ import LiveVoiceOverlay, {
 import VoicePickerModal from "@/components/VoicePickerModal";
 import Link from "next/link";
 import { api } from "@/lib/api";
+import CommDrillsPanel from "@/components/CommDrillsPanel";
 import {
   DEFAULT_VOICE_PREFS,
   formatVoiceChipLabel,
@@ -419,6 +421,7 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
 
   // Navigation: Unified Practice Studio | Suggestions Report
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [showDrills, setShowDrills] = useState(false);
   const [activeMode, setActiveMode] = useState<CommMode>("conversation");
   const [activeSession, setActiveSession] = useState<CommSession | null>(null);
   const [polishFocus, setPolishFocus] = useState<PolishRegisterOption | null>(null);
@@ -1819,6 +1822,10 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
   // =====================================================================
   // VIEW 1: UNIFIED PRACTICE STUDIO
   // =====================================================================
+  if (showDrills) {
+    return <CommDrillsPanel onClose={() => setShowDrills(false)} />;
+  }
+
   if (!showSuggestions) {
     const modeTitle = MODE_TITLES[activeMode];
     const hasScorecard = Boolean(scorecard);
@@ -1849,6 +1856,21 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
               className="min-w-0 flex-1 truncate px-2 text-center text-sm font-bold text-[#140d29] sm:text-base"
             >
               Communication Studio
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowSuggestions(false);
+                showSuggestionsRef.current = false;
+                setShowDrills(true);
+              }}
+              aria-label="Open Practice Drills"
+              title="Drills"
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-purple-200 bg-white px-2.5 text-xs font-semibold text-[#5b21b6] transition hover:bg-purple-50"
+            >
+              <Timer className="h-3.5 w-3.5" />
+              <span className="text-[11px] sm:text-xs">Drills</span>
             </button>
 
             <button
