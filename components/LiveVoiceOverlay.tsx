@@ -429,6 +429,7 @@ export default function LiveVoiceOverlay({
         // Ignore storage quota errors
       }
 
+      const callStats = computeCallStats(turns);
       try {
         const saveRes = await api("/communication/live-save", {
           method: "POST",
@@ -437,6 +438,8 @@ export default function LiveVoiceOverlay({
             difficulty: difficultyRef.current,
             language_hint: languageHintRef.current,
             session_id: existingSessionIdRef.current || null,
+            student_talk_pct: callStats.studentTalkPct,
+            avg_wpm: callStats.avgWpm,
             turns,
           }),
         });
@@ -457,7 +460,7 @@ export default function LiveVoiceOverlay({
           session: data.session,
           messages: Array.isArray(data.messages) ? data.messages : [],
           shouldScore: false,
-          callStats: computeCallStats(turns),
+          callStats,
         });
       } catch (e) {
         const msg =
