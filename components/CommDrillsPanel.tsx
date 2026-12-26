@@ -77,9 +77,9 @@ const JAM_PROMPTS = [
 ];
 
 const FLUENCY_ROUNDS = [
-  { label: "Round 1 ? 120s", targetSec: 120, hint: "Speak naturally and cover all your main ideas." },
-  { label: "Round 2 ? 90s", targetSec: 90, hint: "Repeat the same topic slightly faster and tighter." },
-  { label: "Round 3 ? 60s", targetSec: 60, hint: "Deliver your crispest version with minimal pauses." },
+  { label: "Round 1 \u00b7 120s", targetSec: 120, hint: "Speak naturally and cover all your main ideas." },
+  { label: "Round 2 \u00b7 90s", targetSec: 90, hint: "Repeat the same topic slightly faster and tighter." },
+  { label: "Round 3 \u00b7 60s", targetSec: 60, hint: "Deliver your crispest version with minimal pauses." },
 ];
 
 function formatClock(sec: number): string {
@@ -141,7 +141,7 @@ export default function CommDrillsPanel({
     setDeckLoading(true);
     setDeckMsg(null);
     try {
-      const res = await api(`/communication/mistakes?status=${filter}&limit=30`);
+      const res = await api(`/communication/mistakes?status=${filter}&limit=100`);
       if (!res.ok) throw new Error(`Could not load Mistake Deck (${res.status}).`);
       const data = await res.json();
       setCards(Array.isArray(data.cards) ? data.cards : []);
@@ -446,13 +446,30 @@ export default function CommDrillsPanel({
                   <span className="text-zinc-500">{counts.total} total</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setDeckFilter(deckFilter === "due" ? "all" : "due")}
-                    className="rounded-full border border-purple-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-purple-50"
-                  >
-                    {deckFilter === "due" ? "Show All" : "Due Only"}
-                  </button>
+                  <div className="inline-flex rounded-full border border-purple-200 bg-purple-50/60 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setDeckFilter("due")}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                        deckFilter === "due"
+                          ? "bg-white text-[#5b21b6] shadow-sm"
+                          : "text-zinc-600 hover:text-[#5b21b6]"
+                      }`}
+                    >
+                      Due Only
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeckFilter("all")}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                        deckFilter === "all"
+                          ? "bg-white text-[#5b21b6] shadow-sm"
+                          : "text-zinc-600 hover:text-[#5b21b6]"
+                      }`}
+                    >
+                      Show All
+                    </button>
+                  </div>
                   <button
                     type="button"
                     onClick={() => void syncDeck()}
@@ -480,12 +497,75 @@ export default function CommDrillsPanel({
                   <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#5b21b6]" />
                   Loading your deck...
                 </div>
+              ) : deckFilter === "all" && cards.length > 0 ? (
+                <div className="space-y-2.5">
+                  <p className="px-1 text-[11px] font-medium text-zinc-500">
+                    Showing all {cards.length} saved {cards.length === 1 ? "mistake" : "mistakes"}
+                  </p>
+                  {cards.map((card) => (
+                    <div
+                      key={card.id}
+                      className="rounded-2xl border border-purple-100 bg-white p-4 shadow-sm"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-semibold capitalize text-[#5b21b6]">
+                            {card.category}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${
+                              card.status === "mastered"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-amber-50 text-amber-700"
+                            }`}
+                          >
+                            {card.status}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteCard(card.id)}
+                          disabled={reviewingId === card.id}
+                          title="Delete card"
+                          className="rounded-full p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <p className="mt-2.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+                        You said
+                      </p>
+                      <p className="mt-0.5 text-sm font-medium text-[#140d29]">
+                        &ldquo;{card.said_text}&rdquo;
+                      </p>
+
+                      <div className="mt-2.5 rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800/80">
+                          Cleaner version
+                        </p>
+                        <p className="mt-0.5 text-xs font-semibold text-emerald-950">
+                          &ldquo;{card.better_text}&rdquo;
+                        </p>
+                      </div>
+
+                      {card.key_fix && (
+                        <p className="mt-2 text-xs text-purple-900/80">{card.key_fix}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
               ) : activeCard ? (
                 <div className="rounded-3xl border border-purple-200 bg-white p-5 shadow-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#5b21b6]">
-                      {activeCard.category}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#5b21b6]">
+                        {activeCard.category}
+                      </span>
+                      <span className="text-[11px] font-medium text-zinc-400">
+                        1 of {cards.length} due
+                      </span>
+                    </div>
                     <button
                       type="button"
                       onClick={() => void handleDeleteCard(activeCard.id)}

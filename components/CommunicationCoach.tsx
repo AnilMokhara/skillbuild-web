@@ -1870,7 +1870,7 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
               className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-purple-200 bg-white px-2.5 text-xs font-semibold text-[#5b21b6] transition hover:bg-purple-50"
             >
               <Timer className="h-3.5 w-3.5" />
-              <span className="text-[11px] sm:text-xs">Drills</span>
+              <span className="sr-only sm:not-sr-only sm:text-xs">Drills</span>
             </button>
 
             <button
@@ -1881,7 +1881,7 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
               className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2.5 text-xs font-semibold text-[#5b21b6] transition hover:bg-purple-100"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span className="text-[11px] sm:text-xs">Suggestions</span>
+              <span className="sr-only sm:not-sr-only sm:text-xs">Suggestions</span>
             </button>
 
             {scorecard && (
