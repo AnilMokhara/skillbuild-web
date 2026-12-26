@@ -3178,6 +3178,27 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
                 })}
               </div>
 
+              {typeof suggestions.avg_wpm === "number" && (() => {
+                const wpm = Math.round(suggestions.avg_wpm);
+                const speedLabel =
+                  wpm < 100
+                    ? "Slow & careful"
+                    : wpm <= 155
+                    ? "Clear, natural pace"
+                    : "Fast \u2014 slow down slightly";
+                return (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-purple-100 bg-purple-50/60 px-4 py-3">
+                    <div>
+                      <p className="text-xs font-bold text-[#140d29]">Speaking Speed</p>
+                      <p className="text-[11px] text-purple-900/80">{speedLabel}</p>
+                    </div>
+                    <span className="text-sm font-bold text-[#5b21b6]">
+                      ~{wpm} <span className="text-xs font-semibold">words/min</span>
+                    </span>
+                  </div>
+                );
+              })()}
+
               <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {suggestions.mode_summary.map((ms) => (
                   <button
