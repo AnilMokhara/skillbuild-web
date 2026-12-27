@@ -25,6 +25,16 @@ export default function SettingsPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [geminiKey, setGeminiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
+  const [isNativeApp, setIsNativeApp] = useState(false);
+
+  useEffect(() => {
+    const cap = (
+      window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }
+    ).Capacitor;
+    if (cap?.isNativePlatform?.()) {
+      setIsNativeApp(true);
+    }
+  }, []);
   const [keyStatus, setKeyStatus] = useState("");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
@@ -252,6 +262,32 @@ export default function SettingsPage() {
           </div>
           {keyStatus && <p className="text-xs text-emerald-300">{keyStatus}</p>}
         </section>
+
+        {!isNativeApp && (
+          <section className="rounded-2xl border border-purple-500/25 bg-white p-5 space-y-3">
+            <div>
+              <h2 className="text-sm font-semibold text-purple-800">
+                Android App (APK)
+              </h2>
+              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                Install SkillBuild on your Android phone for a full-screen app experience.
+                Updates happen automatically ? no need to reinstall.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <a
+                href="/skillbuild.apk"
+                download="SkillBuild.apk"
+                className="inline-flex items-center justify-center rounded-lg bg-purple-600 hover:bg-purple-500 px-4 py-2 text-xs font-medium text-white transition"
+              >
+                Download Android App (.apk)
+              </a>
+              <span className="text-[11px] text-slate-500">
+                After downloading, tap <strong>Open &rarr; Install</strong> (allow &ldquo;Install unknown apps&rdquo; once if prompted).
+              </span>
+            </div>
+          </section>
+        )}
 
         <section className="rounded-2xl border border-purple-500/25 bg-white p-5 space-y-3">
           <h2 className="text-sm font-semibold text-purple-800">Your Data &amp; Session</h2>
