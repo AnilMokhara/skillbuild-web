@@ -106,7 +106,7 @@ export default function CommDrillsPanel({
 }) {
   const [tab, setTab] = useState<"mistakes" | "jam" | "shadow">("mistakes");
 
-  // --- Mistake Deck state ---
+  // --- Mistakes state ---
   const [cards, setCards] = useState<MistakeCard[]>([]);
   const [counts, setCounts] = useState<MistakeCounts>({ total: 0, due: 0, mastered: 0, active: 0 });
   const [deckFilter, setDeckFilter] = useState<"due" | "all">("due");
@@ -143,13 +143,13 @@ export default function CommDrillsPanel({
     setDeckMsg(null);
     try {
       const res = await api(`/communication/mistakes?status=${filter}&limit=100`);
-      if (!res.ok) throw new Error(`Could not load Mistake Deck (${res.status}).`);
+      if (!res.ok) throw new Error(`Could not load Mistakes (${res.status}).`);
       const data = await res.json();
       setCards(Array.isArray(data.cards) ? data.cards : []);
       if (data.counts) setCounts(data.counts);
       setRevealed(false);
     } catch (e) {
-      setDeckMsg(e instanceof Error ? e.message : "Could not load Mistake Deck.");
+      setDeckMsg(e instanceof Error ? e.message : "Could not load Mistakes.");
     } finally {
       setDeckLoading(false);
     }
@@ -404,7 +404,7 @@ export default function CommDrillsPanel({
             }`}
           >
             <BookOpen className="h-3.5 w-3.5" />
-            Mistake Deck
+            Mistakes
             {counts.due > 0 && (
               <span
                 className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
@@ -662,7 +662,7 @@ export default function CommDrillsPanel({
                 <div className="rounded-3xl border border-purple-100 bg-white p-8 text-center shadow-sm">
                   <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-500" />
                   <h3 className="mt-3 text-sm font-bold text-[#140d29]">
-                    {counts.total === 0 ? "Your Mistake Deck is empty" : "All caught up for now"}
+                    {counts.total === 0 ? "Your Mistakes is empty" : "All caught up for now"}
                   </h3>
                   <p className="mt-1 text-xs text-zinc-500">
                     {counts.total === 0

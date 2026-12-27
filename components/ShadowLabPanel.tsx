@@ -24,6 +24,25 @@ const SHADOW_SENTENCES = [
   "Could you please repeat that question so I can give you a more structured answer?",
 ];
 
+function speakText(text: string, rate = 0.95) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "en-IN";
+    utter.rate = rate;
+    const voices = window.speechSynthesis.getVoices();
+    const preferred =
+      voices.find((v) => v.lang.toLowerCase().startsWith("en-in")) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith("en-gb")) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith("en-us"));
+    if (preferred) utter.voice = preferred;
+    window.speechSynthesis.speak(utter);
+  } catch {
+    // Ignore browser speech synthesis errors
+  }
+}
+
 export default function ShadowLabPanel() {
   const [sentenceIdx, setSentenceIdx] = useState(0);
   const [recording, setRecording] = useState(false);
@@ -44,6 +63,11 @@ export default function ShadowLabPanel() {
     return () => {
       if (timerRef.current !== null) window.clearInterval(timerRef.current);
       if (audioUrl) URL.revokeObjectURL(audioUrl);
+      try {
+        window.speechSynthesis?.cancel();
+      } catch {
+        // Ignore
+      }
       try {
         recRef.current?.stop();
       } catch {
@@ -86,7 +110,9 @@ export default function ShadowLabPanel() {
         : MediaRecorder.isTypeSupported("audio/mp4")
         ? "audio/mp4"
         : "";
-      const mr = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
+      const mr = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
       chunksRef.current = [];
       mr.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data);
@@ -150,12 +176,14 @@ export default function ShadowLabPanel() {
     }
   };
 
+  const targetSentence = SHADOW_SENTENCES[sentenceIdx];
+
   return (
     <div className="space-y-4">
-      <div className="rounded-3xl border border-purple-200 bg-white p-5 shadow-sm">
+      <div className="rounded-3xl border border-purple-200 bg-white p-4 shadow-sm sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
-            Shadow &amp; Pronunciation Lab
+            Shadow Lab
           </p>
           <button
             type="button"
@@ -169,37 +197,58 @@ export default function ShadowLabPanel() {
                 setAudioUrl(null);
               }
             }}
-            className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-white px-3 py-1 text-[11px] font-semibold text-[#5b21b6] hover:bg-purple-50"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-purple-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-[#5b21b6] hover:bg-purple-50"
           >
-            <RotateCcw className="h-3 w-3"/>
-            Next Sentence
+            <RotateCcw className="h-3 w-3" />
+            Next
           </button>
         </div>
 
-        <p className="mt-2.5 text-base font-semibold text-[#140d29]">
-          &ldquo;{SHADOW_SENTENCES[sentenceIdx]}&rdquo;
-        </p>
-        <p className="mt-1 text-xs text-zinc-500">
-          Read this aloud clearly (5 to 30 seconds). We check pronunciation, word stress, and tone.
+        <p className="mt-2.5 text-base font-semibold leading-snug text-[#140d29]">
+          &ldquo;{targetSentence}&rdquo;
         </p>
 
-        <div className="mt-4 flex flex-wrap gap-2">
+        {/* Hear the correct pronunciation before recording */}
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => speakText(targetSentence, 0.95)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50/70 px-3 py-1.5 text-xs font-semibold text-[#5b21b6] hover:bg-purple-100"
+          >
+            <Volume2 className="h-3.5 w-3.5" />
+            Hear Sentence
+          </button>
+          <button
+            type="button"
+            onClick={() => speakText(targetSentence, 0.72)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+          >
+            Slow (0.7x)
+          </button>
+        </div>
+
+        <p className="mt-2 text-xs text-zinc-500">
+          Listen first, then read aloud (5?30s). We check pronunciation, stress, and tone.
+        </p>
+
+        {/* Stack buttons cleanly on mobile so Stop never clips */}
+        <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
           {!recording ? (
             <button
               type="button"
               onClick={() => void startRecording()}
-              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#5b21b6] px-4 text-sm font-semibold text-white hover:bg-[#4c1d95]"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-[#5b21b6] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#4c1d95]"
             >
-              <Mic className="h-4 w-4"/>
+              <Mic className="h-4 w-4 shrink-0" />
               Record Audio
             </button>
           ) : (
             <button
               type="button"
               onClick={stopRecording}
-              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 text-sm font-semibold text-white hover:bg-rose-700"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700"
             >
-              <MicOff className="h-4 w-4"/>
+              <MicOff className="h-4 w-4 shrink-0" />
               Stop ({Math.floor(elapsedSec)}s / 30s)
             </button>
           )}
@@ -208,20 +257,20 @@ export default function ShadowLabPanel() {
             type="button"
             disabled={!audioB64 || evaluating || recording}
             onClick={() => void evaluateRecording()}
-            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
           >
-            {evaluating ? <Loader2 className="h-4 w-4 animate-spin"/> : <Volume2 className="h-4 w-4"/>}
+            {evaluating ? (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+            ) : (
+              <Volume2 className="h-4 w-4 shrink-0" />
+            )}
             Check Pronunciation
           </button>
         </div>
 
-        {audioUrl && (
-          <audio controls src={audioUrl} className="mt-3 w-full" />
-        )}
+        {audioUrl && <audio controls src={audioUrl} className="mt-3 w-full" />}
 
-        {errorMsg && (
-          <p className="mt-2.5 text-xs font-medium text-rose-600">{errorMsg}</p>
-        )}
+        {errorMsg && <p className="mt-2.5 text-xs font-medium text-rose-600">{errorMsg}</p>}
       </div>
 
       {result && (
@@ -232,37 +281,77 @@ export default function ShadowLabPanel() {
               {result.score}/100
             </span>
           </div>
+
           {result.clarity_summary && (
             <p className="text-xs font-medium text-emerald-900">{result.clarity_summary}</p>
           )}
+
           {result.transcript && (
             <div className="rounded-xl bg-white p-3 text-xs text-zinc-700">
-              <span className="font-semibold text-zinc-500">Heard: </span>
-              &ldquo;{result.transcript}&rdquo;
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-zinc-500">Heard:</span>
+                <button
+                  type="button"
+                  onClick={() => speakText(targetSentence, 0.85)}
+                  className="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#5b21b6] hover:bg-purple-100"
+                >
+                  <Volume2 className="h-3 w-3" />
+                  Compare Audio
+                </button>
+              </div>
+              <p className="mt-1">&ldquo;{result.transcript}&rdquo;</p>
             </div>
           )}
+
           {result.mispronounced_words.length > 0 && (
-            <div className="space-y-1.5 rounded-xl bg-white p-3">
-              <p className="text-[11px] font-bold text-[#140d29]">Words to sharpen</p>
+            <div className="space-y-2 rounded-xl bg-white p-3">
+              <p className="text-[11px] font-bold text-[#140d29]">Words to sharpen (tap to hear)</p>
               {result.mispronounced_words.map((m, i) => (
-                <div key={i} className="text-xs text-zinc-700">
-                  <span className="font-semibold text-[#5b21b6]">{m.word}</span>
-                  {m.heard ? <span className="text-zinc-500"> (heard: {m.heard})</span> : null}
-                  {m.tip ? <span> - {m.tip}</span> : null}
+                <div key={i} className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-700">
+                  <div>
+                    <span className="font-semibold text-[#5b21b6]">{m.word}</span>
+                    {m.heard ? <span className="text-zinc-500"> (heard: {m.heard})</span> : null}
+                    {m.tip ? <span> ? {m.tip}</span> : null}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => speakText(m.word, 0.72)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2.5 py-1 text-[11px] font-semibold text-[#5b21b6] hover:bg-purple-100"
+                  >
+                    <Volume2 className="h-3 w-3" />
+                    Hear
+                  </button>
                 </div>
               ))}
             </div>
           )}
+
           {result.stress_tips.length > 0 && (
-            <div className="rounded-xl bg-white p-3 text-xs text-zinc-700">
+            <div className="space-y-1.5 rounded-xl bg-white p-3 text-xs text-zinc-700">
               <p className="text-[11px] font-bold text-[#140d29]">Word stress</p>
-              <ul className="mt-1 space-y-0.5">
-                {result.stress_tips.map((t, i) => (
-                  <li key={i}>- {t}</li>
-                ))}
+              <ul className="space-y-1.5">
+                {result.stress_tips.map((t, i) => {
+                  const cleanWord = t.split("->").pop()?.replace(/[^a-zA-Z\s-]/g, "").replace(/-/g, "").trim() || "";
+                  return (
+                    <li key={i} className="flex items-center justify-between gap-2">
+                      <span>{t}</span>
+                      {cleanWord && (
+                        <button
+                          type="button"
+                          onClick={() => speakText(cleanWord, 0.72)}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#5b21b6] hover:bg-purple-100"
+                        >
+                          <Volume2 className="h-3 w-3" />
+                          Hear
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
+
           {result.intonation_tip && (
             <p className="text-xs text-emerald-900/90">
               <span className="font-semibold">Tone &amp; rhythm: </span>
