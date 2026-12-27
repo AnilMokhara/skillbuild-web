@@ -6,6 +6,13 @@ import { BookOpen, Code2, Calculator, MessageSquare, ArrowRight } from "lucide-r
 
 const LEARN_TRACKS = [
   {
+    title: "Communication Skills",
+    desc: "Spoken English, grammar, group discussions, and AI conversation practice.",
+    href: "/communication",
+    icon: MessageSquare,
+    status: "Active",
+  },
+  {
     title: "B.Tech Academics",
     desc: "Structured syllabus notes, active learning tutor, practice quizzes, and exam grader.",
     href: "/dashboard",
@@ -25,13 +32,6 @@ const LEARN_TRACKS = [
     href: null,
     icon: Calculator,
     status: "Coming Soon",
-  },
-  {
-    title: "Communication Skills",
-    desc: "Spoken English, grammar, group discussions, and AI conversation practice.",
-    href: "/communication",
-    icon: MessageSquare,
-    status: "Active",
   },
 ];
 

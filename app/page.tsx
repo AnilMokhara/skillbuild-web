@@ -176,7 +176,7 @@ export default function HomePage() {
               setProfileName(
                 prof.username || metaName || session.user.email || "Student"
               );
-              router.replace("/communication");
+              router.replace("/dashboard");
               return;
             } else {
               setIsOnboarded(false);
@@ -226,7 +226,7 @@ export default function HomePage() {
       if (profRes.ok) {
         const prof = (await profRes.json())?.profile;
         if (prof?.consent_accepted && prof?.is_adult && prof?.consent_at) {
-          router.push("/communication");
+          router.push("/dashboard");
           return;
         }
       }
@@ -328,7 +328,7 @@ export default function HomePage() {
           return;
         }
       }
-      router.replace("/communication");
+      router.replace("/dashboard");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to update password"
@@ -452,7 +452,7 @@ export default function HomePage() {
         return;
       }
 
-      router.push("/communication");
+      router.push("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Account creation failed");
     } finally {
