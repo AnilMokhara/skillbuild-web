@@ -166,21 +166,53 @@ export default function SettingsPage() {
         <section className="rounded-2xl border border-purple-500/25 bg-white p-5 space-y-3">
           <div>
             <h2 className="text-sm font-semibold text-purple-800">
-              Optional Personal Gemini API Key
+              Personal Gemini API Key (Required for Live Speak)
             </h2>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Leave this empty to study on skillbuild&apos;s free shared pool. If shared
-              free providers are busy during exam week, paste your own free key from{" "}
+              Text chat and study tools work on skillbuild&apos;s free shared pool. To use{" "}
+              <strong>Live Speak</strong> voice calls (or bypass exam-week traffic), paste your
+              own free key from{" "}
               <a
-                href="https://aistudio.google.com/api-keys"
+                href="https://aistudio.google.com/apikey"
                 target="_blank"
                 rel="noreferrer"
                 className="underline text-purple-700"
               >
                 Google AI Studio
               </a>
-              . It is saved <strong>only in your browser</strong> and never stored in our database.
+              . It is saved <strong>only on this device</strong> for your account and never stored
+              in our database.
             </p>
+            <details className="mt-2.5 rounded-xl border border-purple-200/80 bg-[#f6f3ff] px-3.5 py-2.5 text-xs text-slate-700">
+              <summary className="cursor-pointer select-none font-medium text-purple-800">
+                How to get your free Gemini API key (30 seconds)
+              </summary>
+              <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-slate-600 leading-relaxed">
+                <li>
+                  Open{" "}
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium underline text-purple-700"
+                  >
+                    Google AI Studio (aistudio.google.com/apikey)
+                  </a>{" "}
+                  and sign in with your Google account.
+                </li>
+                <li>
+                  Click <strong>Create API key</strong> and copy the key (starts with{" "}
+                  <code className="rounded bg-purple-100 px-1 py-0.5 text-[11px] text-purple-900">
+                    AIza
+                  </code>
+                  ).
+                </li>
+                <li>
+                  Paste it in the box below and tap <strong>Save Locally</strong> ? no credit card
+                  needed.
+                </li>
+              </ol>
+            </details>
           </div>
 
           <div className="flex gap-2">
