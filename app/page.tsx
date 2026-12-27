@@ -176,7 +176,7 @@ export default function HomePage() {
               setProfileName(
                 prof.username || metaName || session.user.email || "Student"
               );
-              router.replace("/dashboard");
+              router.replace("/communication");
               return;
             } else {
               setIsOnboarded(false);
@@ -226,7 +226,7 @@ export default function HomePage() {
       if (profRes.ok) {
         const prof = (await profRes.json())?.profile;
         if (prof?.consent_accepted && prof?.is_adult && prof?.consent_at) {
-          router.push("/dashboard");
+          router.push("/communication");
           return;
         }
       }
@@ -328,7 +328,7 @@ export default function HomePage() {
           return;
         }
       }
-      router.replace("/dashboard");
+      router.replace("/communication");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to update password"
@@ -340,6 +340,7 @@ export default function HomePage() {
 
   async function clearAccidentalSession() {
     try {
+      try { window.localStorage.removeItem("skillbuild_user_gemini_key"); } catch {}
       await supabase.auth.signOut({ scope: "local" });
     } catch {}
     try {
@@ -451,7 +452,7 @@ export default function HomePage() {
         return;
       }
 
-      router.push("/dashboard");
+      router.push("/communication");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Account creation failed");
     } finally {
@@ -460,6 +461,7 @@ export default function HomePage() {
   }
 
   async function handleSignOut() {
+    try { window.localStorage.removeItem("skillbuild_user_gemini_key"); } catch {}
     await supabase.auth.signOut();
     setUserEmail(null);
     setProfileName(null);
