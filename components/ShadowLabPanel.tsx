@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Mic, MicOff, RotateCcw, Square, Volume2 } from "lucide-react";
+import { Loader2, Mic, MicOff, PencilLine, RotateCcw, Square, Volume2 } from "lucide-react";
 import { api } from "@/lib/api";
 
 type AudioEvalResult = {
   score: number;
+  accuracy_score?: number;
+  stress_score?: number;
+  fluency_score?: number;
   transcript: string;
   word_count: number;
   wpm: number | null;
@@ -24,8 +27,16 @@ const SHADOW_SENTENCES = [
   "Could you please repeat that question so I can give you a more structured answer?",
 ];
 
+function scoreTone(score: number) {
+  if (score >= 90) return { badge: "bg-emerald-100 text-emerald-800 ring-emerald-300", bar: "bg-emerald-500", label: "Crisp & Clear" };
+  if (score >= 75) return { badge: "bg-amber-100 text-amber-800 ring-amber-300", bar: "bg-amber-500", label: "Good ? Needs Polish" };
+  return { badge: "bg-rose-100 text-rose-800 ring-rose-300", bar: "bg-rose-500", label: "Strict Drill Needed" };
+}
+
 export default function ShadowLabPanel() {
   const [sentenceIdx, setSentenceIdx] = useState(0);
+  const [useCustom, setUseCustom] = useState(false);
+  const [customDraft, setCustomDraft] = useState("");
   const [recording, setRecording] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -44,6 +55,10 @@ export default function ShadowLabPanel() {
   const startAtRef = useRef<number | null>(null);
   const htmlAudioRef = useRef<HTMLAudioElement | null>(null);
   const speechTokenRef = useRef(0);
+
+  const targetSentence = useCustom
+    ? customDraft.trim()
+    : SHADOW_SENTENCES[sentenceIdx];
 
   const stopSpeaking = () => {
     speechTokenRef.current += 1;
@@ -67,12 +82,51 @@ export default function ShadowLabPanel() {
     setTtsLoadingKey(null);
   };
 
+  const playBackendTts = async (key: string, text: string, token: number) => {
+    setTtsLoadingKey(key);
+    try {
+      const res = await api("/communication/tts", {
+        method: "POST",
+        body: JSON.stringify({
+          text,
+          voice: "en-in-podcaster-3",
+          language: "en-IN",
+        }),
+      });
+      if (!res.ok || speechTokenRef.current !== token) {
+        setTtsLoadingKey(null);
+        setSpeakingKey(null);
+        return;
+      }
+      const blob = await res.blob();
+      if (speechTokenRef.current !== token) return;
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      htmlAudioRef.current = audio;
+      setTtsLoadingKey(null);
+      setSpeakingKey(key);
+      audio.onended = () => {
+        URL.revokeObjectURL(url);
+        if (speechTokenRef.current === token) setSpeakingKey(null);
+      };
+      audio.onerror = () => {
+        URL.revokeObjectURL(url);
+        if (speechTokenRef.current === token) setSpeakingKey(null);
+      };
+      await audio.play();
+    } catch {
+      if (speechTokenRef.current === token) {
+        setTtsLoadingKey(null);
+        setSpeakingKey(null);
+      }
+    }
+  };
+
   const toggleSpeak = async (key: string, text: string, rate = 0.95) => {
     if (speakingKey === key || ttsLoadingKey === key) {
       stopSpeaking();
       return;
     }
-
     stopSpeaking();
     const token = speechTokenRef.current;
     const clean = text.trim();
@@ -132,46 +186,6 @@ export default function ShadowLabPanel() {
     await playBackendTts(key, clean, token);
   };
 
-  const playBackendTts = async (key: string, text: string, token: number) => {
-    setTtsLoadingKey(key);
-    try {
-      const res = await api("/communication/tts", {
-        method: "POST",
-        body: JSON.stringify({
-          text,
-          voice: "en-in-podcaster-3",
-          language: "en-IN",
-        }),
-      });
-      if (!res.ok || speechTokenRef.current !== token) {
-        setTtsLoadingKey(null);
-        setSpeakingKey(null);
-        return;
-      }
-      const blob = await res.blob();
-      if (speechTokenRef.current !== token) return;
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      htmlAudioRef.current = audio;
-      setTtsLoadingKey(null);
-      setSpeakingKey(key);
-      audio.onended = () => {
-        URL.revokeObjectURL(url);
-        if (speechTokenRef.current === token) setSpeakingKey(null);
-      };
-      audio.onerror = () => {
-        URL.revokeObjectURL(url);
-        if (speechTokenRef.current === token) setSpeakingKey(null);
-      };
-      await audio.play();
-    } catch {
-      if (speechTokenRef.current === token) {
-        setTtsLoadingKey(null);
-        setSpeakingKey(null);
-      }
-    }
-  };
-
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) window.clearInterval(timerRef.current);
@@ -199,6 +213,10 @@ export default function ShadowLabPanel() {
   };
 
   const startRecording = async () => {
+    if (useCustom && !targetSentence) {
+      setErrorMsg("Type your custom sentence first before recording.");
+      return;
+    }
     stopSpeaking();
     setErrorMsg(null);
     setResult(null);
@@ -260,6 +278,10 @@ export default function ShadowLabPanel() {
       setErrorMsg("Record a sentence first (5 to 30 seconds).");
       return;
     }
+    if (!targetSentence) {
+      setErrorMsg("Enter a target sentence first.");
+      return;
+    }
     setEvaluating(true);
     setErrorMsg(null);
     try {
@@ -268,7 +290,7 @@ export default function ShadowLabPanel() {
         body: JSON.stringify({
           audio_b64: audioB64,
           mime_type: audioMime,
-          target_text: SHADOW_SENTENCES[sentenceIdx],
+          target_text: targetSentence,
           accent_code: "en-IN",
           duration_sec: elapsedSec > 0 ? Math.round(elapsedSec * 10) / 10 : null,
         }),
@@ -298,8 +320,9 @@ export default function ShadowLabPanel() {
     return (
       <button
         type="button"
+        disabled={!text.trim()}
         onClick={() => void toggleSpeak(key, text, rate)}
-        className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border font-semibold transition ${
+        className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border font-semibold transition disabled:opacity-40 ${
           compact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs"
         } ${
           active
@@ -319,38 +342,72 @@ export default function ShadowLabPanel() {
     );
   };
 
-  const targetSentence = SHADOW_SENTENCES[sentenceIdx];
+  const overallTone = result ? scoreTone(result.score) : null;
+  const accuracy = result?.accuracy_score ?? result?.score ?? 0;
+  const stress = result?.stress_score ?? result?.score ?? 0;
+  const fluency = result?.fluency_score ?? result?.score ?? 0;
 
   return (
     <div className="space-y-4">
       <div className="rounded-3xl border border-purple-200 bg-white p-4 shadow-sm sm:p-5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
-            Shadow Lab
+            Shadow Lab &middot; Strict Mode
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              stopRecording();
-              stopSpeaking();
-              setSentenceIdx((i) => (i + 1) % SHADOW_SENTENCES.length);
-              setResult(null);
-              setAudioB64(null);
-              if (audioUrl) {
-                URL.revokeObjectURL(audioUrl);
-                setAudioUrl(null);
-              }
-            }}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-purple-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-[#5b21b6] hover:bg-purple-50"
-          >
-            <RotateCcw className="h-3 w-3" />
-            Next
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                stopRecording();
+                stopSpeaking();
+                setUseCustom((v) => !v);
+                setResult(null);
+              }}
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
+                useCustom
+                  ? "border-[#5b21b6] bg-[#5b21b6] text-white"
+                  : "border-purple-200 bg-white text-[#5b21b6] hover:bg-purple-50"
+              }`}
+            >
+              <PencilLine className="h-3 w-3" />
+              {useCustom ? "Use Preset" : "Custom Sentence"}
+            </button>
+            {!useCustom && (
+              <button
+                type="button"
+                onClick={() => {
+                  stopRecording();
+                  stopSpeaking();
+                  setSentenceIdx((i) => (i + 1) % SHADOW_SENTENCES.length);
+                  setResult(null);
+                  setAudioB64(null);
+                  if (audioUrl) {
+                    URL.revokeObjectURL(audioUrl);
+                    setAudioUrl(null);
+                  }
+                }}
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-purple-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-[#5b21b6] hover:bg-purple-50"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Next
+              </button>
+            )}
+          </div>
         </div>
 
-        <p className="mt-2.5 text-base font-semibold leading-snug text-[#140d29]">
-          &ldquo;{targetSentence}&rdquo;
-        </p>
+        {useCustom ? (
+          <textarea
+            value={customDraft}
+            onChange={(e) => setCustomDraft(e.target.value.slice(0, 320))}
+            rows={3}
+            placeholder="Type or paste any English sentence you want to practice..."
+            className="mt-2.5 w-full rounded-2xl border border-purple-200 bg-purple-50/40 p-3 text-sm font-medium text-[#140d29] outline-none focus:border-[#5b21b6]"
+          />
+        ) : (
+          <p className="mt-2.5 text-base font-semibold leading-snug text-[#140d29]">
+            &ldquo;{targetSentence}&rdquo;
+          </p>
+        )}
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           {renderSpeakButton("sentence", targetSentence, 0.95, "Hear Sentence")}
@@ -358,7 +415,7 @@ export default function ShadowLabPanel() {
         </div>
 
         <p className="mt-2 text-xs text-zinc-500">
-          Listen first, then read aloud (5&ndash;30s). Tap any Hear button again to stop.
+          Listen first, then read aloud (5&ndash;30s). Strict examiner grading checks every ending and stress syllable.
         </p>
 
         <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
@@ -402,23 +459,47 @@ export default function ShadowLabPanel() {
         {errorMsg && <p className="mt-2.5 text-xs font-medium text-rose-600">{errorMsg}</p>}
       </div>
 
-      {result && (
-        <div className="space-y-3 rounded-3xl border border-emerald-200 bg-emerald-50/70 p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-emerald-950">Pronunciation Check</h3>
-            <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">
+      {result && overallTone && (
+        <div className="space-y-3 rounded-3xl border border-purple-200 bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-[#140d29]">Strict Scoreboard</h3>
+              <p className="text-[11px] font-medium text-zinc-500">{overallTone.label}</p>
+            </div>
+            <span className={`rounded-full px-3 py-1 text-sm font-bold ring-1 ${overallTone.badge}`}>
               {result.score}/100
             </span>
           </div>
 
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { label: "Accuracy", val: accuracy },
+              { label: "Stress", val: stress },
+              { label: "Fluency", val: fluency },
+            ].map((item) => {
+              const t = scoreTone(item.val);
+              return (
+                <div key={item.label} className="rounded-2xl border border-zinc-100 bg-zinc-50/70 p-2.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                    {item.label}
+                  </p>
+                  <p className="mt-0.5 text-sm font-bold text-[#140d29]">{item.val}</p>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200">
+                    <div className={`h-full rounded-full ${t.bar}`} style={{ width: `${item.val}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
           {result.clarity_summary && (
-            <p className="text-xs font-medium text-emerald-900">{result.clarity_summary}</p>
+            <p className="text-xs font-medium text-zinc-800">{result.clarity_summary}</p>
           )}
 
           {result.transcript && (
-            <div className="rounded-xl bg-white p-3 text-xs text-zinc-700">
+            <div className="rounded-xl border border-zinc-100 bg-zinc-50 p-3 text-xs text-zinc-700">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-zinc-500">Heard:</span>
+                <span className="font-semibold text-zinc-500">Heard verbatim:</span>
                 {renderSpeakButton("compare", targetSentence, 0.85, "Compare Audio", true)}
               </div>
               <p className="mt-1">&ldquo;{result.transcript}&rdquo;</p>
@@ -426,12 +507,12 @@ export default function ShadowLabPanel() {
           )}
 
           {result.mispronounced_words.length > 0 && (
-            <div className="space-y-2 rounded-xl bg-white p-3">
-              <p className="text-[11px] font-bold text-[#140d29]">Words to sharpen (tap to hear)</p>
+            <div className="space-y-2 rounded-xl border border-rose-100 bg-rose-50/50 p-3">
+              <p className="text-[11px] font-bold text-rose-900">Words to sharpen (tap to hear)</p>
               {result.mispronounced_words.map((m, i) => (
-                <div key={i} className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-700">
+                <div key={i} className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-800">
                   <div className="min-w-0 flex-1">
-                    <span className="font-semibold text-[#5b21b6]">{m.word}</span>
+                    <span className="font-semibold text-rose-700">{m.word}</span>
                     {m.heard ? <span className="text-zinc-500"> (heard: {m.heard})</span> : null}
                     {m.tip ? <span> &mdash; {m.tip}</span> : null}
                   </div>
@@ -442,7 +523,7 @@ export default function ShadowLabPanel() {
           )}
 
           {result.stress_tips.length > 0 && (
-            <div className="space-y-1.5 rounded-xl bg-white p-3 text-xs text-zinc-700">
+            <div className="space-y-1.5 rounded-xl border border-purple-100 bg-purple-50/40 p-3 text-xs text-zinc-800">
               <p className="text-[11px] font-bold text-[#140d29]">Word stress</p>
               <ul className="space-y-1.5">
                 {result.stress_tips.map((t, i) => {
@@ -460,8 +541,8 @@ export default function ShadowLabPanel() {
           )}
 
           {result.intonation_tip && (
-            <p className="text-xs text-emerald-900/90">
-              <span className="font-semibold">Tone &amp; rhythm: </span>
+            <p className="text-xs text-zinc-700">
+              <span className="font-semibold text-[#140d29]">Tone &amp; rhythm: </span>
               {result.intonation_tip}
             </p>
           )}
