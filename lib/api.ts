@@ -128,9 +128,15 @@ export async function api(path: string, options: RequestInit = {}) {
   const isFormData =
     typeof FormData !== "undefined" && options.body instanceof FormData;
 
+  const rawBase = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  if (!/^https?:\/\//i.test(rawBase)) {
+    throw new Error("API base URL is missing or invalid (NEXT_PUBLIC_API_URL).");
+  }
+
   const tracked = trackRequestStart();
   try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}${path}`, {
+    const res = await fetch(`${rawBase}${normalizedPath}`, {
       ...options,
       headers: {
         ...(!isFormData ? { "Content-Type": "application/json" } : {}),
