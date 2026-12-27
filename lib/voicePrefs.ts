@@ -116,3 +116,15 @@ export function saveVoicePrefs(prefs: VoicePrefs): void {
     // Ignore storage quota errors
   }
 }
+const STATIC_VOICE_FILES: Record<VoiceId, string> = {
+  Fola: "/voices/fola.wav",
+  Aoede: "/voices/aoede.wav",
+  Callirrhoe: "/voices/callirrhoe.wav",
+  Achird: "/voices/achird.wav",
+  Alnilam: "/voices/alnilam.wav",
+  Achernar: "/voices/achernar.wav",
+};
+
+export function getStaticVoicePreviewUrl(voice: VoiceId): string {
+  return STATIC_VOICE_FILES[voice] ?? "/voices/fola.wav";
+}

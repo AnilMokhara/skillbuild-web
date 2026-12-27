@@ -1,8 +1,13 @@
 "use client";
 
-import { createPortal } from "react-dom";
+import {
+  createPortal } from "react-dom";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState } from "react";
 import {
   ArrowLeft,
   Award,
@@ -28,12 +33,13 @@ import {
   Wand2,
   X,
   Timer,
-} from "lucide-react";
-import LiveVoiceOverlay, {
+  } from "lucide-react";
+import LiveVoiceOverlay,
+  {
   type LiveCallStats,
   type LiveTurn,
   UNSAVED_CALL_STORAGE_KEY,
-} from "@/components/LiveVoiceOverlay";
+  } from "@/components/LiveVoiceOverlay";
 import VoicePickerModal from "@/components/VoicePickerModal";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -49,8 +55,8 @@ import {
   type VoiceAccentCode,
   type VoiceId,
   type VoicePrefs,
+  getStaticVoicePreviewUrl,
 } from "@/lib/voicePrefs";
-
 type CommMode = "conversation" | "gd" | "viva" | "polisher";
 type Difficulty = "beginner" | "intermediate" | "advanced";
 type LangHint = "en" | "te" | "hi" | "en-te";
