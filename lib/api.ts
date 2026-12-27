@@ -8,18 +8,29 @@ export const supabase = createClient(
 
 export const USER_GEMINI_KEY_STORAGE = "skillbuild_user_gemini_key";
 
-export function getUserGeminiKey(): string {
-  if (typeof window === "undefined") return "";
-  return window.localStorage.getItem(USER_GEMINI_KEY_STORAGE)?.trim() ?? "";
+function geminiKeyStorageName(userId?: string | null): string | null {
+  const uid = userId?.trim();
+  return uid ? `${USER_GEMINI_KEY_STORAGE}_${uid}` : null;
 }
 
-export function setUserGeminiKey(key: string): void {
+export function getUserGeminiKey(userId?: string | null): string {
+  if (typeof window === "undefined") return "";
+  const storageKey = geminiKeyStorageName(userId);
+  if (!storageKey) return "";
+  return window.localStorage.getItem(storageKey)?.trim() ?? "";
+}
+
+export function setUserGeminiKey(key: string, userId?: string | null): void {
   if (typeof window === "undefined") return;
+  // Remove legacy unscoped key so it can never leak across accounts
+  window.localStorage.removeItem(USER_GEMINI_KEY_STORAGE);
+  const storageKey = geminiKeyStorageName(userId);
+  if (!storageKey) return;
   const cleaned = key.trim();
   if (cleaned) {
-    window.localStorage.setItem(USER_GEMINI_KEY_STORAGE, cleaned);
+    window.localStorage.setItem(storageKey, cleaned);
   } else {
-    window.localStorage.removeItem(USER_GEMINI_KEY_STORAGE);
+    window.localStorage.removeItem(storageKey);
   }
 }
 
@@ -124,7 +135,8 @@ export function warmUpBackend(): void {
 export async function api(path: string, options: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
-  const userGeminiKey = getUserGeminiKey();
+  const userId = data.session?.user?.id;
+  const userGeminiKey = getUserGeminiKey(userId);
   const isFormData =
     typeof FormData !== "undefined" && options.body instanceof FormData;
 

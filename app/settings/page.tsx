@@ -22,6 +22,7 @@ type ProfileInfo = {
 export default function SettingsPage() {
   const router = useRouter();
   const [profile, setProfile] = useState<ProfileInfo | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const [geminiKey, setGeminiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [keyStatus, setKeyStatus] = useState("");
@@ -33,13 +34,15 @@ export default function SettingsPage() {
   const [exportError, setExportError] = useState("");
 
   useEffect(() => {
-    setGeminiKey(getUserGeminiKey());
     async function load() {
       const { data } = await supabase.auth.getSession();
       if (!data.session) {
         router.push("/");
         return;
       }
+      const uid = data.session.user.id;
+      setUserId(uid);
+      setGeminiKey(getUserGeminiKey(uid));
       const res = await api("/me/profile");
       if (res.ok) {
         const json = await res.json();
@@ -50,7 +53,7 @@ export default function SettingsPage() {
   }, [router]);
 
   function handleSaveKey() {
-    setUserGeminiKey(geminiKey);
+    setUserGeminiKey(geminiKey, userId);
     setKeyStatus(
       geminiKey.trim()
         ? "Saved locally in this browser. Your AI Tutor requests will use your personal Gemini key first."
@@ -60,7 +63,7 @@ export default function SettingsPage() {
 
   function handleClearKey() {
     setGeminiKey("");
-    setUserGeminiKey("");
+    setUserGeminiKey("", userId);
     setKeyStatus("Removed personal key from this browser.");
   }
 
@@ -94,6 +97,7 @@ export default function SettingsPage() {
 
   async function handleSignOut() {
     setBusy("signout");
+    setUserGeminiKey("");
     try {
       await supabase.auth.signOut({ scope: "local" });
     } catch {}
