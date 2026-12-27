@@ -439,7 +439,7 @@ export default function CommDrillsPanel({
             }`}
           >
             <Timer className="h-3.5 w-3.5" />
-            60s JAM &amp; 4-3-2
+            60s JAM
           </button>
         </div>
       </div>

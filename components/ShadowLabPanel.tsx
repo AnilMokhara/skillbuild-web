@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Mic, MicOff, RotateCcw, Volume2 } from "lucide-react";
+import { Loader2, Mic, MicOff, RotateCcw, Square, Volume2 } from "lucide-react";
 import { api } from "@/lib/api";
 
 type AudioEvalResult = {
@@ -24,25 +24,6 @@ const SHADOW_SENTENCES = [
   "Could you please repeat that question so I can give you a more structured answer?",
 ];
 
-function speakText(text: string, rate = 0.95) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = "en-IN";
-    utter.rate = rate;
-    const voices = window.speechSynthesis.getVoices();
-    const preferred =
-      voices.find((v) => v.lang.toLowerCase().startsWith("en-in")) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith("en-gb")) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith("en-us"));
-    if (preferred) utter.voice = preferred;
-    window.speechSynthesis.speak(utter);
-  } catch {
-    // Ignore browser speech synthesis errors
-  }
-}
-
 export default function ShadowLabPanel() {
   const [sentenceIdx, setSentenceIdx] = useState(0);
   const [recording, setRecording] = useState(false);
@@ -54,20 +35,148 @@ export default function ShadowLabPanel() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<AudioEvalResult | null>(null);
 
+  const [speakingKey, setSpeakingKey] = useState<string | null>(null);
+  const [ttsLoadingKey, setTtsLoadingKey] = useState<string | null>(null);
+
   const recRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
   const startAtRef = useRef<number | null>(null);
+  const htmlAudioRef = useRef<HTMLAudioElement | null>(null);
+  const speechTokenRef = useRef(0);
+
+  const stopSpeaking = () => {
+    speechTokenRef.current += 1;
+    try {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    } catch {
+      // Ignore
+    }
+    if (htmlAudioRef.current) {
+      try {
+        htmlAudioRef.current.pause();
+        htmlAudioRef.current.currentTime = 0;
+      } catch {
+        // Ignore
+      }
+      htmlAudioRef.current = null;
+    }
+    setSpeakingKey(null);
+    setTtsLoadingKey(null);
+  };
+
+  const toggleSpeak = async (key: string, text: string, rate = 0.95) => {
+    if (speakingKey === key || ttsLoadingKey === key) {
+      stopSpeaking();
+      return;
+    }
+
+    stopSpeaking();
+    const token = speechTokenRef.current;
+    const clean = text.trim();
+    if (!clean) return;
+
+    const canUseBrowserSpeech =
+      typeof window !== "undefined" &&
+      "speechSynthesis" in window &&
+      typeof SpeechSynthesisUtterance !== "undefined";
+
+    if (canUseBrowserSpeech) {
+      try {
+        const voices = window.speechSynthesis.getVoices();
+        const utter = new SpeechSynthesisUtterance(clean);
+        utter.lang = "en-IN";
+        utter.rate = rate;
+        const preferred =
+          voices.find((v) => v.lang.toLowerCase().startsWith("en-in")) ||
+          voices.find((v) => v.lang.toLowerCase().startsWith("en-gb")) ||
+          voices.find((v) => v.lang.toLowerCase().startsWith("en-us"));
+        if (preferred) utter.voice = preferred;
+
+        let started = false;
+        const fallbackTimer = window.setTimeout(() => {
+          if (!started && speechTokenRef.current === token) {
+            void playBackendTts(key, clean, token);
+          }
+        }, 900);
+
+        utter.onstart = () => {
+          if (speechTokenRef.current !== token) return;
+          started = true;
+          window.clearTimeout(fallbackTimer);
+          setSpeakingKey(key);
+        };
+        utter.onend = () => {
+          window.clearTimeout(fallbackTimer);
+          if (speechTokenRef.current === token) setSpeakingKey(null);
+        };
+        utter.onerror = () => {
+          window.clearTimeout(fallbackTimer);
+          if (speechTokenRef.current === token && !started) {
+            void playBackendTts(key, clean, token);
+          } else if (speechTokenRef.current === token) {
+            setSpeakingKey(null);
+          }
+        };
+
+        setSpeakingKey(key);
+        window.speechSynthesis.speak(utter);
+        return;
+      } catch {
+        // Fall through to backend TTS
+      }
+    }
+
+    await playBackendTts(key, clean, token);
+  };
+
+  const playBackendTts = async (key: string, text: string, token: number) => {
+    setTtsLoadingKey(key);
+    try {
+      const res = await api("/communication/tts", {
+        method: "POST",
+        body: JSON.stringify({
+          text,
+          voice: "en-in-podcaster-3",
+          language: "en-IN",
+        }),
+      });
+      if (!res.ok || speechTokenRef.current !== token) {
+        setTtsLoadingKey(null);
+        setSpeakingKey(null);
+        return;
+      }
+      const blob = await res.blob();
+      if (speechTokenRef.current !== token) return;
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      htmlAudioRef.current = audio;
+      setTtsLoadingKey(null);
+      setSpeakingKey(key);
+      audio.onended = () => {
+        URL.revokeObjectURL(url);
+        if (speechTokenRef.current === token) setSpeakingKey(null);
+      };
+      audio.onerror = () => {
+        URL.revokeObjectURL(url);
+        if (speechTokenRef.current === token) setSpeakingKey(null);
+      };
+      await audio.play();
+    } catch {
+      if (speechTokenRef.current === token) {
+        setTtsLoadingKey(null);
+        setSpeakingKey(null);
+      }
+    }
+  };
 
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) window.clearInterval(timerRef.current);
       if (audioUrl) URL.revokeObjectURL(audioUrl);
-      try {
-        window.speechSynthesis?.cancel();
-      } catch {
-        // Ignore
-      }
+      stopSpeaking();
       try {
         recRef.current?.stop();
       } catch {
@@ -90,6 +199,7 @@ export default function ShadowLabPanel() {
   };
 
   const startRecording = async () => {
+    stopSpeaking();
     setErrorMsg(null);
     setResult(null);
     if (audioUrl) {
@@ -176,6 +286,39 @@ export default function ShadowLabPanel() {
     }
   };
 
+  const renderSpeakButton = (
+    key: string,
+    text: string,
+    rate: number,
+    label: string,
+    compact = false
+  ) => {
+    const active = speakingKey === key;
+    const loading = ttsLoadingKey === key;
+    return (
+      <button
+        type="button"
+        onClick={() => void toggleSpeak(key, text, rate)}
+        className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border font-semibold transition ${
+          compact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs"
+        } ${
+          active
+            ? "border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100"
+            : "border-purple-200 bg-purple-50/70 text-[#5b21b6] hover:bg-purple-100"
+        }`}
+      >
+        {loading ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : active ? (
+          <Square className="h-3 w-3 fill-current" />
+        ) : (
+          <Volume2 className="h-3.5 w-3.5" />
+        )}
+        {active ? "Stop" : label}
+      </button>
+    );
+  };
+
   const targetSentence = SHADOW_SENTENCES[sentenceIdx];
 
   return (
@@ -189,6 +332,7 @@ export default function ShadowLabPanel() {
             type="button"
             onClick={() => {
               stopRecording();
+              stopSpeaking();
               setSentenceIdx((i) => (i + 1) % SHADOW_SENTENCES.length);
               setResult(null);
               setAudioB64(null);
@@ -208,30 +352,15 @@ export default function ShadowLabPanel() {
           &ldquo;{targetSentence}&rdquo;
         </p>
 
-        {/* Hear the correct pronunciation before recording */}
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => speakText(targetSentence, 0.95)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50/70 px-3 py-1.5 text-xs font-semibold text-[#5b21b6] hover:bg-purple-100"
-          >
-            <Volume2 className="h-3.5 w-3.5" />
-            Hear Sentence
-          </button>
-          <button
-            type="button"
-            onClick={() => speakText(targetSentence, 0.72)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
-          >
-            Slow (0.7x)
-          </button>
+          {renderSpeakButton("sentence", targetSentence, 0.95, "Hear Sentence")}
+          {renderSpeakButton("sentence-slow", targetSentence, 0.72, "Slow (0.7x)")}
         </div>
 
         <p className="mt-2 text-xs text-zinc-500">
-          Listen first, then read aloud (5?30s). We check pronunciation, stress, and tone.
+          Listen first, then read aloud (5&ndash;30s). Tap any Hear button again to stop.
         </p>
 
-        {/* Stack buttons cleanly on mobile so Stop never clips */}
         <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
           {!recording ? (
             <button
@@ -290,14 +419,7 @@ export default function ShadowLabPanel() {
             <div className="rounded-xl bg-white p-3 text-xs text-zinc-700">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-zinc-500">Heard:</span>
-                <button
-                  type="button"
-                  onClick={() => speakText(targetSentence, 0.85)}
-                  className="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#5b21b6] hover:bg-purple-100"
-                >
-                  <Volume2 className="h-3 w-3" />
-                  Compare Audio
-                </button>
+                {renderSpeakButton("compare", targetSentence, 0.85, "Compare Audio", true)}
               </div>
               <p className="mt-1">&ldquo;{result.transcript}&rdquo;</p>
             </div>
@@ -308,19 +430,12 @@ export default function ShadowLabPanel() {
               <p className="text-[11px] font-bold text-[#140d29]">Words to sharpen (tap to hear)</p>
               {result.mispronounced_words.map((m, i) => (
                 <div key={i} className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-700">
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <span className="font-semibold text-[#5b21b6]">{m.word}</span>
                     {m.heard ? <span className="text-zinc-500"> (heard: {m.heard})</span> : null}
-                    {m.tip ? <span> ? {m.tip}</span> : null}
+                    {m.tip ? <span> &mdash; {m.tip}</span> : null}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => speakText(m.word, 0.72)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2.5 py-1 text-[11px] font-semibold text-[#5b21b6] hover:bg-purple-100"
-                  >
-                    <Volume2 className="h-3 w-3" />
-                    Hear
-                  </button>
+                  {renderSpeakButton(`word-${i}`, m.word, 0.72, "Hear", true)}
                 </div>
               ))}
             </div>
@@ -331,20 +446,12 @@ export default function ShadowLabPanel() {
               <p className="text-[11px] font-bold text-[#140d29]">Word stress</p>
               <ul className="space-y-1.5">
                 {result.stress_tips.map((t, i) => {
-                  const cleanWord = t.split("->").pop()?.replace(/[^a-zA-Z\s-]/g, "").replace(/-/g, "").trim() || "";
+                  const cleanWord =
+                    t.split("->").pop()?.replace(/[^a-zA-Z\s-]/g, "").replace(/-/g, "").trim() || "";
                   return (
                     <li key={i} className="flex items-center justify-between gap-2">
-                      <span>{t}</span>
-                      {cleanWord && (
-                        <button
-                          type="button"
-                          onClick={() => speakText(cleanWord, 0.72)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#5b21b6] hover:bg-purple-100"
-                        >
-                          <Volume2 className="h-3 w-3" />
-                          Hear
-                        </button>
-                      )}
+                      <span className="min-w-0 flex-1">{t}</span>
+                      {cleanWord && renderSpeakButton(`stress-${i}`, cleanWord, 0.72, "Hear", true)}
                     </li>
                   );
                 })}
