@@ -1185,8 +1185,7 @@ export default function LiveVoiceOverlay({
             <button
               type="button"
               onClick={() => {
-                handleCloseOverlay();
-                router.push("/settings");
+                router.replace("/settings");
               }}
               className="rounded-full bg-purple-500 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-purple-400"
             >
