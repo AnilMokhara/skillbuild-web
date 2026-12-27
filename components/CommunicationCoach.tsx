@@ -42,6 +42,8 @@ import {
   DEFAULT_VOICE_PREFS,
   formatVoiceChipLabel,
   getAccentOption,
+  isValidAccentCode,
+  isValidVoiceId,
   loadVoicePrefs,
   saveVoicePrefs,
   type VoiceAccentCode,
@@ -445,6 +447,7 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [ttsLoadingId, setTtsLoadingId] = useState<string | null>(null);
   const [voicePrefs, setVoicePrefs] = useState<VoicePrefs>(DEFAULT_VOICE_PREFS);
+  const localPrefsDirtyRef = useRef(false);
   const [voicePickerOpen, setVoicePickerOpen] = useState(false);
   const [expandedTips, setExpandedTips] = useState<Record<string, boolean>>({});
   const [ttsNotice, setTtsNotice] = useState("");
@@ -576,6 +579,42 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
       setLanguageHint(savedLang);
     }
 
+    // prefs_synced_mount: hydrate cross-device voice/accent/level from Supabase
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await api("/communication/prefs");
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          comm_voice?: string | null;
+          comm_accent?: string | null;
+          comm_level?: string | null;
+        };
+        if (cancelled) return;
+        if (!localPrefsDirtyRef.current) {
+          const current = loadVoicePrefs();
+          const nextVoice =
+            data.comm_voice && isValidVoiceId(data.comm_voice)
+              ? data.comm_voice
+              : current.voice;
+          const nextLang =
+            data.comm_accent && isValidAccentCode(data.comm_accent)
+              ? data.comm_accent
+              : current.language;
+          if (nextVoice !== current.voice || nextLang !== current.language) {
+            const merged: VoicePrefs = { voice: nextVoice, language: nextLang };
+            setVoicePrefs(merged);
+            saveVoicePrefs(merged);
+          }
+        }
+        const syncedLevel = data.comm_level;
+        if (typeof syncedLevel === "string" && syncedLevel.trim().length > 0) {
+          setDifficulty(normalizeDifficulty(syncedLevel.trim()));
+        }
+      } catch {
+        // Offline or unauthenticated: stay on local preferences
+      }
+    })();
     try {
       window.localStorage.removeItem("sb_comm_autospeak");
       window.localStorage.removeItem("sb_comm_autospeak_v2");
@@ -598,7 +637,7 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
     try {
       const rawBackup = window.localStorage.getItem(UNSAVED_CALL_STORAGE_KEY);
       if (rawBackup) {
-        const parsed = JSON.parse(rawBackup) as UnsavedCallBackup;
+        const parsed = JSON.parse(String(rawBackup)) as UnsavedCallBackup;
         if (parsed && Array.isArray(parsed.turns) && parsed.turns.length > 0) {
           setUnsavedCall(parsed);
         }
@@ -622,6 +661,7 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
     }
 
     return () => {
+      cancelled = true;
       manualStopRef.current = true;
       isRecordingRef.current = false;
       recRunIdRef.current += 1;
@@ -726,8 +766,18 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
   }, [scoreModalOpen, closeScoreModal]);
 
   const updateVoicePrefs = useCallback((next: VoicePrefs) => {
+    localPrefsDirtyRef.current = true;
     setVoicePrefs(next);
     saveVoicePrefs(next);
+    void api("/communication/prefs", {
+      method: "PATCH",
+      body: JSON.stringify({
+        comm_voice: next.voice,
+        comm_accent: next.language,
+      }),
+    }).catch(() => {
+      // Best-effort cloud sync
+    });
   }, []);
 
   const speakWithBrowserFallback = useCallback(
@@ -1337,7 +1387,7 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
       writeCommUrl({ mode: loaded.mode }, false);
       setActiveMode(loaded.mode);
       setActiveSession(loaded);
-      setDifficulty(normalizeDifficulty(loaded.difficulty));
+      setDifficulty(normalizeDifficulty(typeof loaded.difficulty === "string" ? loaded.difficulty : ""));
       setLanguageHint(normalizeLangHint(loaded.language_hint));
       const loadedMsgs: CommMessage[] = Array.isArray(data.messages) ? data.messages : [];
       setMessages(
@@ -1731,7 +1781,7 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
     }
     setActiveMode(savedSession.mode);
     setActiveSession(savedSession);
-    setDifficulty(normalizeDifficulty(savedSession.difficulty));
+    setDifficulty(normalizeDifficulty(typeof savedSession.difficulty === "string" ? savedSession.difficulty : ""));
     setLanguageHint(normalizeLangHint(savedSession.language_hint));
     if (savedMsgs.length > 0) {
       setMessages((prev) => {
@@ -1966,6 +2016,12 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
                             onClick={() => {
                               setDifficulty(d);
                               void persistSessionPref({ difficulty: d });
+                              void api("/communication/prefs", {
+                                method: "PATCH",
+                                body: JSON.stringify({ comm_level: d }),
+                              }).catch(() => {
+                                // Best-effort cloud sync
+                              });
                             }}
                             className={`rounded-lg py-1.5 text-xs font-semibold capitalize transition ${
                               difficulty === d
