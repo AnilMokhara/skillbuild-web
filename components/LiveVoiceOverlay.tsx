@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GoogleGenAI, InteractionWebRTCTransport } from "@google/genai";
 import {
@@ -205,6 +207,7 @@ export default function LiveVoiceOverlay({
   onClose,
   onSaved,
 }: LiveVoiceOverlayProps) {
+  const router = useRouter();
   const [status, setStatus] = useState<CallStatus>("connecting");
   const [muted, setMuted] = useState(false);
   const [hasNativeAudio, setHasNativeAudio] = useState(false);
@@ -992,6 +995,8 @@ export default function LiveVoiceOverlay({
       ? "Could not save transcript"
       : status === "speaking"
       ? "Coach speaking (interrupt anytime)"
+      : status === "error"
+      ? ""
       : muted
       ? "Microphone muted"
       : "Listening \u2014 take your time";
@@ -1169,13 +1174,25 @@ export default function LiveVoiceOverlay({
             </button>
           </div>
         ) : status === "error" ? (
-          <button
-            type="button"
-            onClick={handleCloseOverlay}
-            className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-[#2e1754] shadow-lg transition hover:bg-purple-50"
-          >
-            Back to Chat
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={handleCloseOverlay}
+              className="rounded-full bg-white/15 px-6 py-3 text-sm font-semibold text-white ring-1 ring-white/25 shadow-lg transition hover:bg-white/25"
+            >
+              Back to Chat
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                handleCloseOverlay();
+                router.push("/settings");
+              }}
+              className="rounded-full bg-purple-500 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-purple-400"
+            >
+              Go to Settings
+            </button>
+          </div>
         ) : (
           <>
             <div className="flex flex-col items-center gap-1.5">
