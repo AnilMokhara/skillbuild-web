@@ -125,6 +125,15 @@ const STATIC_VOICE_FILES: Record<VoiceId, string> = {
   Achernar: "/voices/achernar.wav",
 };
 
-export function getStaticVoicePreviewUrl(voice: VoiceId): string {
+export function getStaticVoicePreviewUrl(
+  voice: VoiceId,
+  language?: VoiceAccentCode
+): string {
+  const base = STATIC_VOICE_FILES[voice] ?? "/voices/fola.wav";
+  if (!language) return base;
+  return `/voices/${voice.toLowerCase()}-${language}.wav`;
+}
+
+export function getStaticVoiceFallbackUrl(voice: VoiceId): string {
   return STATIC_VOICE_FILES[voice] ?? "/voices/fola.wav";
 }

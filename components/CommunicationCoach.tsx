@@ -56,6 +56,7 @@ import {
   type VoiceId,
   type VoicePrefs,
   getStaticVoicePreviewUrl,
+  getStaticVoiceFallbackUrl,
 } from "@/lib/voicePrefs";
 type CommMode = "conversation" | "gd" | "viva" | "polisher";
 type Difficulty = "beginner" | "intermediate" | "advanced";
@@ -749,23 +750,36 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
   }, []);
 
   const tryPlayStaticPreview = useCallback(
-    async (voice: VoiceId, key: string): Promise<boolean> => {
+    async (voice: VoiceId, key: string, language?: VoiceAccentCode): Promise<boolean> => {
       if (typeof window === "undefined") return false;
       stopStaticPreview();
-      const rawUrl = getStaticVoicePreviewUrl(voice);
-      let playUrl = staticPreviewCacheRef.current.get(rawUrl);
-      if (!playUrl) {
+      const candidates = [
+        getStaticVoicePreviewUrl(voice, language),
+        getStaticVoiceFallbackUrl(voice),
+      ].filter((u, idx, arr) => arr.indexOf(u) === idx);
+
+      let playUrl: string | null = null;
+      for (const rawUrl of candidates) {
+        const cached = staticPreviewCacheRef.current.get(rawUrl);
+        if (cached) {
+          playUrl = cached;
+          break;
+        }
         try {
           const res = await fetch(rawUrl, { cache: "force-cache" });
-          if (!res.ok) return false;
+          if (!res.ok) continue;
           const blob = await res.blob();
-          if (blob.size < 1024) return false;
-          playUrl = URL.createObjectURL(blob);
-          staticPreviewCacheRef.current.set(rawUrl, playUrl);
+          if (blob.size < 1024) continue;
+          const objUrl = URL.createObjectURL(blob);
+          staticPreviewCacheRef.current.set(rawUrl, objUrl);
+          playUrl = objUrl;
+          break;
         } catch {
-          return false;
+          // Try next candidate
         }
       }
+      if (!playUrl) return false;
+
       try {
         const audio = new Audio(playUrl);
         staticAudioRef.current = audio;
@@ -1010,12 +1024,12 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
     [speakWithBrowserFallback, stopSpeaking, voicePrefs.language, voicePrefs.voice]
   );
 
-  const handlePreviewVoice = useCallback(
+    const handlePreviewVoice = useCallback(
     (voice: VoiceId, language: VoiceAccentCode) => {
       const previewId = `preview:${voice}:${language}`;
       setTtsLoadingId(previewId);
       void (async () => {
-        const playedStatic = await tryPlayStaticPreview(voice, previewId);
+        const playedStatic = await tryPlayStaticPreview(voice, previewId, language);
         if (playedStatic) return;
         setTtsLoadingId(null);
         const accentLabel = getAccentOption(language).label;
@@ -1028,6 +1042,7 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
     },
     [speakText, tryPlayStaticPreview]
   );
+
 
   const persistSessionPref = useCallback(
     async (patch: { difficulty?: Difficulty; language_hint?: LangHint }) => {
