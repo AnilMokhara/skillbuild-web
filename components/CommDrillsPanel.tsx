@@ -14,6 +14,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import ShadowLabPanel from "@/components/ShadowLabPanel";
 
 type MistakeCard = {
   id: string;
@@ -103,7 +104,7 @@ export default function CommDrillsPanel({
 }: {
   onClose: () => void;
 }) {
-  const [tab, setTab] = useState<"mistakes" | "jam">("mistakes");
+  const [tab, setTab] = useState<"mistakes" | "jam" | "shadow">("mistakes");
 
   // --- Mistake Deck state ---
   const [cards, setCards] = useState<MistakeCard[]>([]);
@@ -416,6 +417,20 @@ export default function CommDrillsPanel({
           </button>
           <button
             type="button"
+            onClick={() => {
+              stopTimer();
+              setTab("shadow");
+            }}
+            className={`inline-flex flex-1 items-center justify-center gap-1 rounded-full px-3 py-2 text-xs font-semibold transition ${
+              tab === "shadow"
+                ? "bg-[#5b21b6] text-white shadow-sm"
+                : "border border-purple-200 bg-white text-[#5b21b6] hover:bg-purple-50"
+            }`}
+          >
+            Shadow Lab
+          </button>
+          <button
+            type="button"
             onClick={() => setTab("jam")}
             className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition ${
               tab === "jam"
@@ -432,7 +447,9 @@ export default function CommDrillsPanel({
       {/* Content */}
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-5">
         <div className="mx-auto max-w-2xl space-y-4">
-          {tab === "mistakes" ? (
+          {tab === "shadow" ? (
+            <ShadowLabPanel/>
+          ) : tab === "mistakes" ? (
             <>
               {/* Deck Controls */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-purple-100 bg-white p-3.5 shadow-sm">
