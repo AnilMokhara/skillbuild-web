@@ -733,7 +733,65 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, busyKey]);
 
+  const staticPreviewCacheRef = useRef<Map<string, string>>(new Map());
+  const staticAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  const stopStaticPreview = useCallback(() => {
+    if (staticAudioRef.current) {
+      try {
+        staticAudioRef.current.pause();
+        staticAudioRef.current.currentTime = 0;
+      } catch {
+        // Ignore
+      }
+      staticAudioRef.current = null;
+    }
+  }, []);
+
+  const tryPlayStaticPreview = useCallback(
+    async (voice: VoiceId, key: string): Promise<boolean> => {
+      if (typeof window === "undefined") return false;
+      stopStaticPreview();
+      const rawUrl = getStaticVoicePreviewUrl(voice);
+      let playUrl = staticPreviewCacheRef.current.get(rawUrl);
+      if (!playUrl) {
+        try {
+          const res = await fetch(rawUrl, { cache: "force-cache" });
+          if (!res.ok) return false;
+          const blob = await res.blob();
+          if (blob.size < 1024) return false;
+          playUrl = URL.createObjectURL(blob);
+          staticPreviewCacheRef.current.set(rawUrl, playUrl);
+        } catch {
+          return false;
+        }
+      }
+      try {
+        const audio = new Audio(playUrl);
+        staticAudioRef.current = audio;
+        setTtsLoadingId(null);
+        setSpeakingMsgId(key);
+        await new Promise<void>((resolve, reject) => {
+          audio.onended = () => resolve();
+          audio.onerror = () => reject(new Error("audio playback error"));
+          audio.play().catch(reject);
+        });
+        if (staticAudioRef.current === audio) {
+          staticAudioRef.current = null;
+        }
+        setSpeakingMsgId((prev) => (prev === key ? null : prev));
+        return true;
+      } catch {
+        setSpeakingMsgId((prev) => (prev === key ? null : prev));
+        return false;
+      }
+    },
+    [stopStaticPreview]
+  );
+
+
   const stopSpeaking = useCallback(() => {
+    stopStaticPreview();
     ttsReqIdRef.current += 1;
     ttsAbortRef.current?.abort();
     ttsAbortRef.current = null;
@@ -954,15 +1012,21 @@ export default function CommunicationCoach({ onSessionActiveChange }: Communicat
 
   const handlePreviewVoice = useCallback(
     (voice: VoiceId, language: VoiceAccentCode) => {
-      const accentLabel = getAccentOption(language).label;
       const previewId = `preview:${voice}:${language}`;
-      speakText(
-        `Hi! I am ${voice}, speaking in ${accentLabel}. Let's practice clear, confident English together.`,
-        previewId,
-        { voice, language }
-      );
+      setTtsLoadingId(previewId);
+      void (async () => {
+        const playedStatic = await tryPlayStaticPreview(voice, previewId);
+        if (playedStatic) return;
+        setTtsLoadingId(null);
+        const accentLabel = getAccentOption(language).label;
+        speakText(
+          `Hi! I am ${voice}, speaking in ${accentLabel}. Let's practice clear, confident English together.`,
+          previewId,
+          { voice, language }
+        );
+      })();
     },
-    [speakText]
+    [speakText, tryPlayStaticPreview]
   );
 
   const persistSessionPref = useCallback(
