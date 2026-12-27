@@ -131,7 +131,7 @@ export function getStaticVoicePreviewUrl(
 ): string {
   const base = STATIC_VOICE_FILES[voice] ?? "/voices/fola.wav";
   if (!language) return base;
-  return `/voices/${voice.toLowerCase()}-${language}.wav`;
+  return `/voices/${voice.toLowerCase()}-${language}.wav?v=2`;
 }
 
 export function getStaticVoiceFallbackUrl(voice: VoiceId): string {
