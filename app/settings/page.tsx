@@ -85,7 +85,8 @@ export default function SettingsPage() {
         return;
       }
 
-      const user = data.session.user;
+      const { data: freshUserData } = await supabase.auth.getUser();
+      const user = freshUserData.user ?? data.session.user;
       const uid = user.id;
       setUserId(uid);
 
