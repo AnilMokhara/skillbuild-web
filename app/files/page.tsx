@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import { api, supabase } from "@/lib/api";
 import {
+  Check,
   Code2,
   FileSpreadsheet,
   FileText,
@@ -14,6 +15,7 @@ import {
   Presentation,
   Search,
   Star,
+  Tag,
   Trash2,
   Upload,
   X,
@@ -132,6 +134,11 @@ export default function MyFilesPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [files, setFiles] = useState<StudentFile[]>([]);
   const [starredIds, setStarredIds] = useState<string[]>([]);
+  const [tagsMap, setTagsMap] = useState<Record<string, string>>({});
+  const [editingTagId, setEditingTagId] = useState<string | null>(null);
+  const [tagDraft, setTagDraft] = useState("");
+  const [activeTag, setActiveTag] = useState<string | null>(null);
+
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<FilterKey>("all");
   const [dragging, setDragging] = useState(false);
@@ -139,6 +146,7 @@ export default function MyFilesPage() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [uploadingName, setUploadingName] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -170,16 +178,43 @@ export default function MyFilesPage() {
       const uid = data.session.user.id;
       setUserId(uid);
       try {
-        const raw = localStorage.getItem(`skillbuild_starred_files_${uid}`);
-        if (raw) {
-          const parsed = JSON.parse(raw);
+        const rawStars = localStorage.getItem(`skillbuild_starred_files_${uid}`);
+        if (rawStars) {
+          const parsed = JSON.parse(rawStars);
           if (Array.isArray(parsed)) setStarredIds(parsed);
+        }
+        const rawTags = localStorage.getItem(`skillbuild_file_tags_${uid}`);
+        if (rawTags) {
+          const parsed = JSON.parse(rawTags);
+          if (parsed && typeof parsed === "object") setTagsMap(parsed);
         }
       } catch {}
       await loadFiles();
     }
     init();
   }, [router]);
+
+  function persistTags(next: Record<string, string>) {
+    setTagsMap(next);
+    if (userId) {
+      try {
+        localStorage.setItem(`skillbuild_file_tags_${userId}`, JSON.stringify(next));
+      } catch {}
+    }
+  }
+
+  function saveTag(id: string) {
+    const cleaned = tagDraft.trim().slice(0, 24);
+    const next = { ...tagsMap };
+    if (cleaned) {
+      next[id] = cleaned;
+    } else {
+      delete next[id];
+    }
+    persistTags(next);
+    setEditingTagId(null);
+    setTagDraft("");
+  }
 
   function toggleStar(id: string) {
     setStarredIds((prev) => {
@@ -264,6 +299,7 @@ export default function MyFilesPage() {
 
   async function handleDelete(doc: StudentFile) {
     setDeletingId(doc.id);
+    setConfirmDeleteId(null);
     setError("");
     try {
       const res = await api(`/documents/${doc.id}`, { method: "DELETE" });
@@ -273,10 +309,24 @@ export default function MyFilesPage() {
       }
       setFiles((prev) => prev.filter((d) => d.id !== doc.id));
       setStarredIds((prev) => prev.filter((id) => id !== doc.id));
+      if (tagsMap[doc.id]) {
+        const next = { ...tagsMap };
+        delete next[doc.id];
+        persistTags(next);
+      }
     } finally {
       setDeletingId(null);
     }
   }
+
+  const uniqueTags = useMemo(() => {
+    const fileIds = new Set(files.map((f) => f.id));
+    const set = new Set<string>();
+    for (const [id, tag] of Object.entries(tagsMap)) {
+      if (fileIds.has(id) && tag.trim()) set.add(tag.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [files, tagsMap]);
 
   const filteredFiles = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -284,7 +334,11 @@ export default function MyFilesPage() {
 
     return files
       .filter((doc) => {
-        if (q && !doc.filename.toLowerCase().includes(q)) return false;
+        const docTag = (tagsMap[doc.id] || "").trim();
+        if (q && !doc.filename.toLowerCase().includes(q) && !docTag.toLowerCase().includes(q)) {
+          return false;
+        }
+        if (activeTag && docTag !== activeTag) return false;
         if (activeFilter === "all") return true;
         if (activeFilter === "starred") return starredSet.has(doc.id);
         return getCategory(doc) === activeFilter;
@@ -295,7 +349,7 @@ export default function MyFilesPage() {
         if (aStar !== bStar) return bStar - aStar;
         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       });
-  }, [files, starredIds, search, activeFilter]);
+  }, [files, starredIds, tagsMap, search, activeFilter, activeTag]);
 
   const atLimit = files.length >= MAX_FILES;
 
@@ -388,7 +442,7 @@ export default function MyFilesPage() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search notes, PDFs, slides, or code..."
+                placeholder="Search notes, PDFs, or subject tags..."
                 className="w-full rounded-xl border border-purple-200/80 bg-white py-2.5 pl-10 pr-9 text-sm text-[#140d29] shadow-2xs outline-none transition focus:border-purple-500"
               />
               {search && (
@@ -405,12 +459,15 @@ export default function MyFilesPage() {
 
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
               {FILTER_TABS.map((tab) => {
-                const isActive = activeFilter === tab.key;
+                const isActive = activeFilter === tab.key && !activeTag;
                 return (
                   <button
                     key={tab.key}
                     type="button"
-                    onClick={() => setActiveFilter(tab.key)}
+                    onClick={() => {
+                      setActiveFilter(tab.key);
+                      setActiveTag(null);
+                    }}
                     className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                       isActive
                         ? "bg-purple-600 text-white shadow-2xs"
@@ -418,6 +475,28 @@ export default function MyFilesPage() {
                     }`}
                   >
                     {tab.label}
+                  </button>
+                );
+              })}
+
+              {uniqueTags.map((tag) => {
+                const isActive = activeTag === tag;
+                return (
+                  <button
+                    key={`tag-${tag}`}
+                    type="button"
+                    onClick={() => {
+                      setActiveTag(isActive ? null : tag);
+                      setActiveFilter("all");
+                    }}
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                      isActive
+                        ? "bg-indigo-600 text-white shadow-2xs"
+                        : "border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100"
+                    }`}
+                  >
+                    <Tag className="h-3 w-3" />
+                    {tag}
                   </button>
                 );
               })}
@@ -468,75 +547,167 @@ export default function MyFilesPage() {
               const { Icon, iconWrap, badge } = getFileVisual(doc.file_type);
               const isStarred = starredIds.includes(doc.id);
               const isDeleting = deletingId === doc.id;
+              const isConfirming = confirmDeleteId === doc.id;
+              const isEditingTag = editingTagId === doc.id;
+              const subjectTag = tagsMap[doc.id] || "";
 
               return (
                 <div
                   key={doc.id}
-                  className="group flex items-center justify-between gap-3 rounded-2xl border border-purple-200/80 bg-white p-4 shadow-2xs transition hover:border-purple-400 hover:shadow-sm"
+                  className="group flex flex-col justify-between gap-3 rounded-2xl border border-purple-200/80 bg-white p-4 shadow-2xs transition hover:border-purple-400 hover:shadow-sm"
                 >
-                  <div className="flex min-w-0 items-center gap-3.5">
-                    <div
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${iconWrap}`}
-                    >
-                      <Icon className="h-5 w-5" />
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${iconWrap}`}
+                      >
+                        <Icon className="h-5 w-5" />
+                      </div>
+
+                      <div className="min-w-0 space-y-1">
+                        <p
+                          title={doc.filename}
+                          className="truncate text-sm font-bold text-[#140d29]"
+                        >
+                          {doc.filename}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                          <span
+                            className={`rounded border px-1.5 py-0.2 font-mono text-[10px] font-semibold uppercase ${badge}`}
+                          >
+                            {doc.file_type || "pdf"}
+                          </span>
+                          <span>{formatUnits(doc)}</span>
+                          <span>&middot;</span>
+                          <span>{formatBytes(doc.file_size_bytes)}</span>
+                          {doc.created_at && (
+                            <>
+                              <span>&middot;</span>
+                              <span>{formatShortDate(doc.created_at)}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="min-w-0 space-y-1">
-                      <p
-                        title={doc.filename}
-                        className="truncate text-sm font-bold text-[#140d29]"
-                      >
-                        {doc.filename}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                        <span
-                          className={`rounded border px-1.5 py-0.2 font-mono text-[10px] font-semibold uppercase ${badge}`}
-                        >
-                          {doc.file_type || "pdf"}
-                        </span>
-                        <span>{formatUnits(doc)}</span>
-                        <span>&middot;</span>
-                        <span>{formatBytes(doc.file_size_bytes)}</span>
-                        {doc.created_at && (
-                          <>
-                            <span>&middot;</span>
-                            <span>{formatShortDate(doc.created_at)}</span>
-                          </>
-                        )}
-                      </div>
+                    {/* Quick Actions */}
+                    <div className="flex shrink-0 items-center gap-1">
+                      {isConfirming ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => handleDelete(doc)}
+                            className="rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-red-500 disabled:opacity-50"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => toggleStar(doc.id)}
+                            aria-label={isStarred ? "Unstar file" : "Star file"}
+                            className={`rounded-lg p-1.5 transition ${
+                              isStarred
+                                ? "text-amber-500 hover:bg-amber-50"
+                                : "text-slate-400 hover:bg-purple-50 hover:text-purple-700"
+                            }`}
+                          >
+                            <Star
+                              className={`h-4 w-4 ${isStarred ? "fill-amber-400" : ""}`}
+                            />
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => setConfirmDeleteId(doc.id)}
+                            aria-label="Delete file"
+                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                          >
+                            {isDeleting ? (
+                              <Loader2 className="h-4 w-4 animate-spin text-red-500" />
+                            ) : (
+                              <Trash2 className="h-4 w-4" />
+                            )}
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
 
-                  {/* Quick Actions */}
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => toggleStar(doc.id)}
-                      aria-label={isStarred ? "Unstar file" : "Star file"}
-                      className={`rounded-lg p-2 transition ${
-                        isStarred
-                          ? "text-amber-500 hover:bg-amber-50"
-                          : "text-slate-400 hover:bg-purple-50 hover:text-purple-700"
-                      }`}
-                    >
-                      <Star
-                        className={`h-4 w-4 ${isStarred ? "fill-amber-400" : ""}`}
-                      />
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={isDeleting}
-                      onClick={() => handleDelete(doc)}
-                      aria-label="Delete file"
-                      className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                    >
-                      {isDeleting ? (
-                        <Loader2 className="h-4 w-4 animate-spin text-red-500" />
-                      ) : (
-                        <Trash2 className="h-4 w-4" />
-                      )}
-                    </button>
+                  {/* Subject Tag Row */}
+                  <div className="flex items-center gap-2 border-t border-purple-100/80 pt-2.5">
+                    {isEditingTag ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          saveTag(doc.id);
+                        }}
+                        className="flex flex-1 items-center gap-1.5"
+                      >
+                        <input
+                          type="text"
+                          autoFocus
+                          value={tagDraft}
+                          onChange={(e) => setTagDraft(e.target.value)}
+                          placeholder="Subject tag (e.g. ML, DSA, GATE)"
+                          maxLength={24}
+                          className="flex-1 rounded-lg border border-purple-300 bg-[#f6f3ff] px-2.5 py-1 text-xs text-[#140d29] outline-none focus:border-purple-600"
+                        />
+                        <button
+                          type="submit"
+                          aria-label="Save tag"
+                          className="rounded-lg bg-purple-600 p-1.5 text-white hover:bg-purple-500"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Cancel tag edit"
+                          onClick={() => {
+                            setEditingTagId(null);
+                            setTagDraft("");
+                          }}
+                          className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </form>
+                    ) : subjectTag ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingTagId(doc.id);
+                          setTagDraft(subjectTag);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                      >
+                        <Tag className="h-3 w-3" />
+                        {subjectTag}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingTagId(doc.id);
+                          setTagDraft("");
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 transition hover:text-purple-700"
+                      >
+                        <Tag className="h-3 w-3" />
+                        Add subject tag
+                      </button>
+                    )}
                   </div>
                 </div>
               );
