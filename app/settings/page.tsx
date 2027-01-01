@@ -35,21 +35,12 @@ function getInitials(name: string, email: string): string {
   return source.slice(0, 2).toUpperCase();
 }
 
-function formatMemberSince(iso?: string): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
-}
-
 export default function SettingsPage() {
   const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [provider, setProvider] = useState("Email");
-  const [memberSince, setMemberSince] = useState("");
 
   // Inline display name edit
   const [editingName, setEditingName] = useState(false);
@@ -104,13 +95,6 @@ export default function SettingsPage() {
       setFullName(metaName);
       setDraftName(metaName);
       setEmail(user.email ?? "");
-
-      const rawProvider =
-        (user.app_metadata?.provider as string | undefined) || "email";
-      setProvider(
-        rawProvider.toLowerCase() === "google" ? "Google Account" : "Email & Password"
-      );
-      setMemberSince(formatMemberSince(user.created_at));
 
       const existingKey = getUserGeminiKey(uid);
       setGeminiKey(existingKey);
@@ -201,7 +185,6 @@ export default function SettingsPage() {
 
   async function handleSignOut() {
     setBusy("signout");
-    setUserGeminiKey("");
     try {
       await supabase.auth.signOut({ scope: "local" });
     } catch {}
@@ -328,14 +311,6 @@ export default function SettingsPage() {
             </p>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 border-t border-purple-100 pt-3 text-xs text-slate-500">
-            <span className="inline-flex items-center rounded-full border border-purple-200/80 bg-purple-50 px-2.5 py-0.5 text-[11px] font-semibold text-purple-700">
-              {provider}
-            </span>
-            {memberSince && (
-              <span>&middot; Member since {memberSince}</span>
-            )}
-          </div>
         </section>
 
         {/* Admin Console (Visible only for Admin accounts) */}
@@ -442,7 +417,7 @@ export default function SettingsPage() {
 
           <details className="rounded-xl border border-purple-200/70 bg-[#f6f3ff] px-3.5 py-2.5 text-xs text-slate-700">
             <summary className="cursor-pointer select-none font-semibold text-purple-800">
-              How to get a free Gemini API key (30 seconds)
+              How to get a free Gemini API key (30 sec)
             </summary>
             <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-slate-600 leading-relaxed">
               <li>

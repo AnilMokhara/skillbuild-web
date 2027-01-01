@@ -88,7 +88,6 @@ export default function AppShell({
   async function handleSignOut() {
     setSigningOut(true);
     try {
-      try { window.localStorage.removeItem("skillbuild_user_gemini_key"); } catch {}
       await supabase.auth.signOut({ scope: "local" });
     } catch {}
     try {
