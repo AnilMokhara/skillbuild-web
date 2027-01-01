@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api, supabase } from "@/lib/api";
+import { supabase } from "@/lib/api";
 import AppShell from "@/components/AppShell";
 import {
   MessageSquare,
@@ -12,8 +12,6 @@ import {
   GraduationCap,
   ArrowRight,
   Sparkles,
-  Layers,
-  CheckCircle2,
   Flame,
 } from "lucide-react";
 
@@ -64,12 +62,6 @@ const QUICK_MODULES: QuickModule[] = [
 export default function DashboardPage() {
   const router = useRouter();
   const [displayName, setDisplayName] = useState("Student");
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({
-    subjects: 0,
-    topics: 0,
-    completed: 0,
-  });
 
   useEffect(() => {
     let active = true;
@@ -90,47 +82,6 @@ export default function DashboardPage() {
         session.user.email?.split("@")[0] ||
         "Student";
       if (active) setDisplayName(metaName);
-
-      try {
-        const [catalogRes, progressRes] = await Promise.all([
-          api("/catalog"),
-          api("/progress").catch(() => null),
-        ]);
-
-        let subjectCount = 0;
-        let topicCount = 0;
-        let completedCount = 0;
-
-        if (catalogRes.ok) {
-          const cat = await catalogRes.json();
-          subjectCount = Array.isArray(cat?.subjects) ? cat.subjects.length : 0;
-          topicCount = Array.isArray(cat?.topics) ? cat.topics.length : 0;
-        }
-
-        if (progressRes && progressRes.ok) {
-          const prog = await progressRes.json();
-          const list = Array.isArray(prog)
-            ? prog
-            : Array.isArray(prog?.progress)
-            ? prog.progress
-            : [];
-          completedCount = list.filter(
-            (item: { completed?: boolean }) => Boolean(item?.completed)
-          ).length;
-        }
-
-        if (active) {
-          setStats({
-            subjects: subjectCount,
-            topics: topicCount,
-            completed: completedCount,
-          });
-        }
-      } catch {
-        // Keep default stats if backend is waking up
-      } finally {
-        if (active) setLoading(false);
-      }
     }
 
     load();
@@ -177,37 +128,6 @@ export default function DashboardPage() {
               Continue Practice
               <ArrowRight className="h-4 w-4" />
             </Link>
-          </div>
-        </section>
-
-        {/* Compact Progress Strip */}
-        <section className="grid grid-cols-3 gap-3">
-          <div className="sb-card p-4">
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <BookOpen className="h-3.5 w-3.5 text-purple-600" />
-              <span>Subjects</span>
-            </div>
-            <p className="mt-1.5 text-2xl font-extrabold text-[#140d29]">
-              {loading ? "?" : stats.subjects}
-            </p>
-          </div>
-          <div className="sb-card p-4">
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <Layers className="h-3.5 w-3.5 text-purple-600" />
-              <span>Topics</span>
-            </div>
-            <p className="mt-1.5 text-2xl font-extrabold text-[#140d29]">
-              {loading ? "?" : stats.topics}
-            </p>
-          </div>
-          <div className="sb-card p-4">
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Completed</span>
-            </div>
-            <p className="mt-1.5 text-2xl font-extrabold text-[#140d29]">
-              {loading ? "?" : stats.completed}
-            </p>
           </div>
         </section>
 
