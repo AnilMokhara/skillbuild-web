@@ -289,7 +289,7 @@ export default function MockTestPage() {
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-3xl font-extrabold tracking-tight text-[#140d29]">
-              R23 Timed Mock Tests
+              Timed Mock Tests
             </h1>
             <p className="text-sm text-slate-500">
               Server-graded unit &amp; full-subject MCQ practice with unit-wise weak-spot analysis
@@ -385,7 +385,7 @@ export default function MockTestPage() {
 
               {history.length === 0 ? (
                 <p className="text-xs text-slate-500">
-                  No mock tests attempted yet. Start your first timed exam above to benchmark your R23 readiness.
+                  No mock tests attempted yet. Start your first timed exam above to benchmark your exam readiness.
                 </p>
               ) : (
                 <div className="space-y-2.5">
@@ -403,7 +403,7 @@ export default function MockTestPage() {
                       >
                         <div className="space-y-0.5">
                           <p className="text-xs font-medium text-[#140d29]">
-                            {subjectNameById[att.subject_id] ?? "R23 Subject"}
+                            {subjectNameById[att.subject_id] ?? "Subject"}
                           </p>
                           <p className="text-[11px] text-slate-500">
                             {new Date(att.created_at).toLocaleString()} · Time:{" "}
