@@ -55,6 +55,7 @@ export default function SettingsPage() {
   const [showKey, setShowKey] = useState(false);
   const [savingKey, setSavingKey] = useState(false);
   const [keyError, setKeyError] = useState("");
+  const [confirmRemoveKey, setConfirmRemoveKey] = useState(false);
 
   // Native APK detection
   const [isNativeApp, setIsNativeApp] = useState(false);
@@ -171,6 +172,7 @@ export default function SettingsPage() {
       const { error } = await syncUserGeminiKey("", userId);
       setGeminiKey("");
       setSavedKey("");
+      setConfirmRemoveKey(false);
       if (error) {
         setKeyError(`Removed locally, but cloud sync failed: ${error}`);
       }
@@ -398,7 +400,10 @@ export default function SettingsPage() {
               <input
                 type={showKey ? "text" : "password"}
                 value={geminiKey}
-                onChange={(e) => setGeminiKey(e.target.value)}
+                onChange={(e) => {
+                  setGeminiKey(e.target.value);
+                  setConfirmRemoveKey(false);
+                }}
                 placeholder="AIza..."
                 className="w-full rounded-lg border border-purple-200 bg-[#f6f3ff] py-2 pl-3 pr-9 text-xs text-[#140d29] outline-none focus:border-purple-500"
               />
@@ -417,14 +422,35 @@ export default function SettingsPage() {
             </div>
 
             {savedKey && geminiKey.trim() === savedKey ? (
-              <button
-                type="button"
-                disabled={savingKey}
-                onClick={handleClearKey}
-                className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
-              >
-                {savingKey ? "Removing..." : "Remove"}
-              </button>
+              confirmRemoveKey ? (
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={savingKey}
+                    onClick={handleClearKey}
+                    className="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-red-500 disabled:opacity-50"
+                  >
+                    {savingKey ? "Removing..." : "Confirm"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingKey}
+                    onClick={() => setConfirmRemoveKey(false)}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={savingKey}
+                  onClick={() => setConfirmRemoveKey(true)}
+                  className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
+                >
+                  Remove
+                </button>
+              )
             ) : (
               <button
                 type="button"
