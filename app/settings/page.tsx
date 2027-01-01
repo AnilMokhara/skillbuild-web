@@ -50,9 +50,8 @@ export default function SettingsPage() {
 
   // Gemini BYOK
   const [geminiKey, setGeminiKey] = useState("");
-  const [savedKeyExists, setSavedKeyExists] = useState(false);
+  const [savedKey, setSavedKey] = useState("");
   const [showKey, setShowKey] = useState(false);
-  const [keyStatus, setKeyStatus] = useState("");
 
   // Native APK detection
   const [isNativeApp, setIsNativeApp] = useState(false);
@@ -96,9 +95,9 @@ export default function SettingsPage() {
       setDraftName(metaName);
       setEmail(user.email ?? "");
 
-      const existingKey = getUserGeminiKey(uid);
+      const existingKey = getUserGeminiKey(uid).trim();
       setGeminiKey(existingKey);
-      setSavedKeyExists(Boolean(existingKey.trim()));
+      setSavedKey(existingKey);
 
       try {
         const res = await api("/me/profile");
@@ -130,7 +129,6 @@ export default function SettingsPage() {
       }
       setFullName(trimmed);
       setEditingName(false);
-      setNameFeedback("Display name updated.");
     } finally {
       setSavingName(false);
     }
@@ -140,19 +138,13 @@ export default function SettingsPage() {
     const trimmed = geminiKey.trim();
     setUserGeminiKey(trimmed, userId);
     setGeminiKey(trimmed);
-    setSavedKeyExists(Boolean(trimmed));
-    setKeyStatus(
-      trimmed
-        ? "Saved locally on this device. Live Speak and AI Tutor will use your personal Gemini key."
-        : "Removed personal key. Using SkillBuild's shared free pool."
-    );
+    setSavedKey(trimmed);
   }
 
   function handleClearKey() {
     setGeminiKey("");
     setUserGeminiKey("", userId);
-    setSavedKeyExists(false);
-    setKeyStatus("Removed personal key from this device.");
+    setSavedKey("");
   }
 
   async function handleExport() {
@@ -306,7 +298,7 @@ export default function SettingsPage() {
           </div>
 
           {nameFeedback && (
-            <p className="text-xs font-medium text-emerald-700">
+            <p className="text-xs font-medium text-red-600">
               {nameFeedback}
             </p>
           )}
@@ -347,12 +339,12 @@ export default function SettingsPage() {
             </div>
             <span
               className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                savedKeyExists
+                savedKey
                   ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
                   : "border border-slate-200 bg-slate-100 text-slate-600"
               }`}
             >
-              {savedKeyExists ? "Connected" : "Not Set"}
+              {savedKey ? "Connected" : "Not Set"}
             </span>
           </div>
 
@@ -392,28 +384,25 @@ export default function SettingsPage() {
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={handleSaveKey}
-              className="shrink-0 rounded-lg bg-purple-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-purple-500"
-            >
-              Save Key
-            </button>
-
-            {(geminiKey || savedKeyExists) && (
+            {savedKey && geminiKey.trim() === savedKey ? (
               <button
                 type="button"
                 onClick={handleClearKey}
-                className="shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
+                className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100"
               >
                 Remove
               </button>
+            ) : (
+              <button
+                type="button"
+                disabled={!geminiKey.trim()}
+                onClick={handleSaveKey}
+                className="shrink-0 rounded-lg bg-purple-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-purple-500 disabled:opacity-50"
+              >
+                Save Key
+              </button>
             )}
           </div>
-
-          {keyStatus && (
-            <p className="text-xs font-medium text-emerald-700">{keyStatus}</p>
-          )}
 
           <details className="rounded-xl border border-purple-200/70 bg-[#f6f3ff] px-3.5 py-2.5 text-xs text-slate-700">
             <summary className="cursor-pointer select-none font-semibold text-purple-800">
