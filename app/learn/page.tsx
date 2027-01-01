@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
-import { BookOpen, Code2, Calculator, MessageSquare, GraduationCap, ArrowRight } from "lucide-react";
+import { BookOpen, Code2, Calculator, MessageSquare, GraduationCap } from "lucide-react";
 
 const LEARN_TRACKS = [
   {
@@ -61,9 +61,9 @@ export default function LearnHubPage() {
             const isLive = Boolean(track.href);
             const cardContent = (
               <div
-                className={`sb-card flex h-full flex-col justify-between p-6 transition ${
+                className={`sb-card flex h-full flex-col p-6 transition ${
                   isLive
-                    ? "hover:-translate-y-0.5 hover:border-purple-400 hover:shadow-md"
+                    ? "cursor-pointer hover:-translate-y-0.5 hover:border-purple-400 hover:shadow-md"
                     : "opacity-80"
                 }`}
               >
@@ -90,16 +90,11 @@ export default function LearnHubPage() {
                   </p>
                 </div>
 
-                {isLive && (
-                  <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-purple-700">
-                    Open Workspace <ArrowRight className="h-3.5 w-3.5" />
-                  </div>
-                )}
               </div>
             );
 
             return track.href ? (
-              <Link key={track.title} href={track.href}>
+              <Link key={track.title} href={track.href} className="block">
                 {cardContent}
               </Link>
             ) : (
