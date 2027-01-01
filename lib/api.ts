@@ -34,6 +34,24 @@ export function setUserGeminiKey(key: string, userId?: string | null): void {
   }
 }
 
+export async function syncUserGeminiKey(
+  key: string,
+  userId?: string | null
+): Promise<{ error: string | null }> {
+  const cleaned = key.trim();
+  setUserGeminiKey(cleaned, userId);
+  try {
+    const { error } = await supabase.auth.updateUser({
+      data: { gemini_api_key: cleaned || null },
+    });
+    return { error: error ? error.message : null };
+  } catch (err) {
+    return {
+      error: err instanceof Error ? err.message : "Failed to sync API key.",
+    };
+  }
+}
+
 export const login = async () => {
   const native = getCapacitorOAuthPlugins();
   if (native) {
@@ -136,7 +154,15 @@ export async function api(path: string, options: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   const userId = data.session?.user?.id;
-  const userGeminiKey = getUserGeminiKey(userId);
+  const metaGeminiKey =
+    typeof data.session?.user?.user_metadata?.gemini_api_key === "string"
+      ? data.session.user.user_metadata.gemini_api_key.trim()
+      : "";
+  const localGeminiKey = getUserGeminiKey(userId);
+  const userGeminiKey = localGeminiKey || metaGeminiKey;
+  if (metaGeminiKey && !localGeminiKey && userId) {
+    setUserGeminiKey(metaGeminiKey, userId);
+  }
   const isFormData =
     typeof FormData !== "undefined" && options.body instanceof FormData;
 

@@ -9,6 +9,7 @@ import {
   api,
   getUserGeminiKey,
   setUserGeminiKey,
+  syncUserGeminiKey,
   supabase,
 } from "@/lib/api";
 import {
@@ -52,6 +53,8 @@ export default function SettingsPage() {
   const [geminiKey, setGeminiKey] = useState("");
   const [savedKey, setSavedKey] = useState("");
   const [showKey, setShowKey] = useState(false);
+  const [savingKey, setSavingKey] = useState(false);
+  const [keyError, setKeyError] = useState("");
 
   // Native APK detection
   const [isNativeApp, setIsNativeApp] = useState(false);
@@ -95,9 +98,19 @@ export default function SettingsPage() {
       setDraftName(metaName);
       setEmail(user.email ?? "");
 
-      const existingKey = getUserGeminiKey(uid).trim();
-      setGeminiKey(existingKey);
-      setSavedKey(existingKey);
+      const metaKey =
+        typeof user.user_metadata?.gemini_api_key === "string"
+          ? user.user_metadata.gemini_api_key.trim()
+          : "";
+      const localKey = getUserGeminiKey(uid).trim();
+      const resolvedKey = metaKey || localKey;
+      if (metaKey && metaKey !== localKey) {
+        setUserGeminiKey(metaKey, uid);
+      } else if (localKey && !metaKey) {
+        void syncUserGeminiKey(localKey, uid);
+      }
+      setGeminiKey(resolvedKey);
+      setSavedKey(resolvedKey);
 
       try {
         const res = await api("/me/profile");
@@ -134,17 +147,35 @@ export default function SettingsPage() {
     }
   }
 
-  function handleSaveKey() {
+  async function handleSaveKey() {
     const trimmed = geminiKey.trim();
-    setUserGeminiKey(trimmed, userId);
-    setGeminiKey(trimmed);
-    setSavedKey(trimmed);
+    setSavingKey(true);
+    setKeyError("");
+    try {
+      const { error } = await syncUserGeminiKey(trimmed, userId);
+      setGeminiKey(trimmed);
+      setSavedKey(trimmed);
+      if (error) {
+        setKeyError(`Saved locally, but cloud sync failed: ${error}`);
+      }
+    } finally {
+      setSavingKey(false);
+    }
   }
 
-  function handleClearKey() {
-    setGeminiKey("");
-    setUserGeminiKey("", userId);
-    setSavedKey("");
+  async function handleClearKey() {
+    setSavingKey(true);
+    setKeyError("");
+    try {
+      const { error } = await syncUserGeminiKey("", userId);
+      setGeminiKey("");
+      setSavedKey("");
+      if (error) {
+        setKeyError(`Removed locally, but cloud sync failed: ${error}`);
+      }
+    } finally {
+      setSavingKey(false);
+    }
   }
 
   async function handleExport() {
@@ -349,7 +380,7 @@ export default function SettingsPage() {
           </div>
 
           <p className="text-xs leading-relaxed text-slate-500">
-            Saved <strong>only on this device</strong>. Required for <strong>Live Speak</strong> voice calls; get a free key from{" "}
+            Synced <strong>to your account across devices</strong>. Required for <strong>Live Speak</strong> voice calls; get a free key from{" "}
             <a
               href="https://aistudio.google.com/apikey"
               target="_blank"
@@ -387,22 +418,27 @@ export default function SettingsPage() {
             {savedKey && geminiKey.trim() === savedKey ? (
               <button
                 type="button"
+                disabled={savingKey}
                 onClick={handleClearKey}
-                className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100"
+                className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
               >
-                Remove
+                {savingKey ? "Removing..." : "Remove"}
               </button>
             ) : (
               <button
                 type="button"
-                disabled={!geminiKey.trim()}
+                disabled={savingKey || !geminiKey.trim()}
                 onClick={handleSaveKey}
                 className="shrink-0 rounded-lg bg-purple-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-purple-500 disabled:opacity-50"
               >
-                Save Key
+                {savingKey ? "Saving..." : "Save Key"}
               </button>
             )}
           </div>
+
+          {keyError && (
+            <p className="text-xs font-medium text-red-600">{keyError}</p>
+          )}
 
           <details className="rounded-xl border border-purple-200/70 bg-[#f6f3ff] px-3.5 py-2.5 text-xs text-slate-700">
             <summary className="cursor-pointer select-none font-semibold text-purple-800">
