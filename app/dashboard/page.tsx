@@ -12,7 +12,6 @@ import {
   GraduationCap,
   ArrowRight,
   Sparkles,
-  Flame,
 } from "lucide-react";
 
 type QuickModule = {
@@ -21,7 +20,6 @@ type QuickModule = {
   href: string | null;
   icon: typeof MessageSquare;
   status: "Active" | "Coming Soon";
-  cta: string;
 };
 
 const QUICK_MODULES: QuickModule[] = [
@@ -31,7 +29,6 @@ const QUICK_MODULES: QuickModule[] = [
     href: "/communication",
     icon: MessageSquare,
     status: "Active",
-    cta: "Start Speaking",
   },
   {
     title: "B.Tech Academics",
@@ -39,7 +36,6 @@ const QUICK_MODULES: QuickModule[] = [
     href: "/academics",
     icon: BookOpen,
     status: "Active",
-    cta: "Open Subjects",
   },
   {
     title: "Timed Mock Tests",
@@ -47,7 +43,6 @@ const QUICK_MODULES: QuickModule[] = [
     href: "/mock-test",
     icon: ClipboardCheck,
     status: "Active",
-    cta: "Take a Test",
   },
   {
     title: "GATE Preparation",
@@ -55,7 +50,6 @@ const QUICK_MODULES: QuickModule[] = [
     href: null,
     icon: GraduationCap,
     status: "Coming Soon",
-    cta: "Coming Soon",
   },
 ];
 
@@ -96,14 +90,10 @@ export default function DashboardPage() {
     <AppShell>
       <div className="space-y-6">
         {/* Welcome Header */}
-        <header className="flex flex-wrap items-center justify-between gap-3">
+        <header>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#140d29]">
             Welcome back, {firstName}
           </h1>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700">
-            <Flame className="h-3.5 w-3.5" />
-            Daily Command Center
-          </span>
         </header>
 
         {/* Continue Learning Hero Card */}
@@ -151,9 +141,9 @@ export default function DashboardPage() {
               const isLive = Boolean(mod.href);
               const card = (
                 <div
-                  className={`sb-card flex h-full flex-col justify-between p-5 transition ${
+                  className={`sb-card flex h-full flex-col p-5 transition ${
                     isLive
-                      ? "hover:-translate-y-0.5 hover:border-purple-400 hover:shadow-md"
+                      ? "cursor-pointer hover:-translate-y-0.5 hover:border-purple-400 hover:shadow-md"
                       : "opacity-80"
                   }`}
                 >
@@ -179,17 +169,11 @@ export default function DashboardPage() {
                       {mod.desc}
                     </p>
                   </div>
-
-                  {isLive && (
-                    <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-purple-700">
-                      {mod.cta} <ArrowRight className="h-3.5 w-3.5" />
-                    </div>
-                  )}
                 </div>
               );
 
               return mod.href ? (
-                <Link key={mod.title} href={mod.href}>
+                <Link key={mod.title} href={mod.href} className="block">
                   {card}
                 </Link>
               ) : (
