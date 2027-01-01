@@ -395,8 +395,8 @@ export default function SettingsPage() {
             .
           </p>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative flex-1 min-w-[200px]">
+          <div className="flex flex-nowrap items-center gap-2">
+            <div className="relative flex-1 min-w-0">
               <input
                 type={showKey ? "text" : "password"}
                 value={geminiKey}
