@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
-import { BookOpen, Code2, Calculator, MessageSquare, ArrowRight } from "lucide-react";
+import { BookOpen, Code2, Calculator, MessageSquare, GraduationCap, ArrowRight } from "lucide-react";
 
 const LEARN_TRACKS = [
   {
@@ -15,7 +15,7 @@ const LEARN_TRACKS = [
   {
     title: "B.Tech Academics",
     desc: "Structured syllabus notes, active learning tutor, practice quizzes, and exam grader.",
-    href: "/dashboard",
+    href: "/academics",
     icon: BookOpen,
     status: "Active",
   },
@@ -31,6 +31,13 @@ const LEARN_TRACKS = [
     desc: "Quantitative, logical, and verbal practice with adaptive difficulty and shortcuts.",
     href: null,
     icon: Calculator,
+    status: "Coming Soon",
+  },
+  {
+    title: "GATE Preparation (CS & DA)",
+    desc: "Subject-wise syllabus, PYQ practice (MCQ/MSQ/NAT), formula sheets, and revision decks.",
+    href: null,
+    icon: GraduationCap,
     status: "Coming Soon",
   },
 ];
