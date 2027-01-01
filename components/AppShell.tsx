@@ -15,7 +15,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   User,
-  X,
 } from "lucide-react";
 import { supabase } from "@/lib/api";
 import SiteNoticeBanner from "@/components/SiteNoticeBanner";
@@ -84,7 +83,6 @@ export default function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   async function handleSignOut() {
@@ -271,15 +269,14 @@ export default function AppShell({
           </div>
 
           <div className="flex items-center gap-2.5">
-            {/* Mobile Profile / Account Drawer Trigger */}
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
+            {/* Mobile Profile / Settings Link */}
+            <Link
+              href="/settings"
               aria-label="Account and settings"
               className="flex h-9 w-9 items-center justify-center rounded-full border border-purple-200 bg-white text-purple-700 shadow-2xs transition hover:bg-purple-50 lg:hidden"
             >
               <User className="h-4 w-4" />
-            </button>
+            </Link>
           </div>
         </header>
 
@@ -329,54 +326,6 @@ export default function AppShell({
       </nav>
       )}
 
-      {/* Mobile Account Sheet (Settings, Admin, Sign Out) */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/35 backdrop-blur-xs lg:hidden">
-          <div className="w-full max-w-md rounded-t-3xl border-t border-purple-100 bg-white p-6 shadow-2xl space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-purple-100">
-              <span className="text-base font-bold text-[#140d29]">
-                Account &amp; More
-              </span>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                className="rounded-full p-1.5 text-slate-500 hover:bg-purple-50"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <Link
-              href="/settings"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-purple-50"
-            >
-              <Settings className="h-4 w-4 text-purple-700" />
-              Settings &amp; Privacy
-            </Link>
-
-            {isAdmin && (
-              <Link
-                href="/admin"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-purple-50"
-              >
-                <ShieldCheck className="h-4 w-4 text-purple-700" />
-                Admin Console
-              </Link>
-            )}
-
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50"
-            >
-              <LogOut className="h-4 w-4" />
-              Sign Out
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
