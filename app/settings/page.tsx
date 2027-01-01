@@ -511,7 +511,7 @@ export default function SettingsPage() {
                   Delete Account
                 </h2>
                 <p className="text-xs text-red-700/80 mt-0.5">
-                  Permanently deletes your account, progress, and tutor history.
+                  Permanently remove your account and data.
                 </p>
               </div>
               {!showDeleteBox && (
