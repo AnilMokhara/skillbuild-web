@@ -405,11 +405,10 @@ export default function AcademicsPage() {
   return (
     <AppShell isAdmin={isAdmin}>
       <div className="space-y-7">
-        {/* Welcome Header */}
+        {/* Page Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-3xl font-extrabold tracking-tight text-[#140d29] sm:text-4xl">
-            {displayName ? `${isNewUser ? "Welcome" : "Welcome back"}, ${displayName}!` : isNewUser ? "Welcome!" : "Welcome back!"}{" "}
-            <span aria-hidden="true">👋</span>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#140d29] sm:text-3xl">
+            B.Tech Academics
           </h1>
         </div>
 
