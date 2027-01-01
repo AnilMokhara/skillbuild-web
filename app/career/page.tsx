@@ -25,7 +25,7 @@ const CAREER_MODULES: CareerModule[] = [
   {
     title: "Interview & Viva Simulator",
     desc: "Technical, HR, and lab viva mock interviews with structured voice feedback.",
-    href: "/communication",
+    href: "/career/interview",
     icon: Mic,
     status: "Active",
   },
