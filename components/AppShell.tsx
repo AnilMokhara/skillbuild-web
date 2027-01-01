@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useState } from "react";
+import React, { useId, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -14,7 +14,6 @@ import {
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
-  Globe,
   User,
   X,
 } from "lucide-react";
@@ -34,13 +33,6 @@ const CORE_NAV = [
   { label: "Exams", href: "/mock-test", icon: ClipboardCheck },
   { label: "Career", href: "/career", icon: Briefcase },
   { label: "Library", href: "/files", icon: FolderOpen },
-];
-
-const LANGUAGES = [
-  { code: "en", label: "EN" },
-  { code: "te", label: "TE" },
-  { code: "hi", label: "HI" },
-  { code: "en-te", label: "EN+TE" },
 ];
 
 function BrandLogo({ compact = false }: { compact?: boolean }) {
@@ -93,23 +85,12 @@ export default function AppShell({
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [lang, setLang] = useState("en");
-
-  useEffect(() => {
-    const saved = localStorage.getItem("sb_lang");
-    if (saved) setLang(saved);
-  }, []);
-
-  function handleLangChange(nextLang: string) {
-    setLang(nextLang);
-    localStorage.setItem("sb_lang", nextLang);
-  }
-
   const [signingOut, setSigningOut] = useState(false);
 
   async function handleSignOut() {
     setSigningOut(true);
     try {
+      try { window.localStorage.removeItem("skillbuild_user_gemini_key"); } catch {}
       await supabase.auth.signOut({ scope: "local" });
     } catch {}
     try {
@@ -290,23 +271,6 @@ export default function AppShell({
           </div>
 
           <div className="flex items-center gap-2.5">
-            {/* Language Switcher */}
-            <div className="flex items-center gap-1.5 rounded-full border border-purple-200/80 bg-purple-50/70 px-2.5 py-1">
-              <Globe className="h-3.5 w-3.5 text-purple-700" />
-              <select
-                aria-label="Study language"
-                value={lang}
-                onChange={(e) => handleLangChange(e.target.value)}
-                className="bg-transparent text-xs font-semibold text-purple-900 outline-none cursor-pointer"
-              >
-                {LANGUAGES.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
             {/* Mobile Profile / Account Drawer Trigger */}
             <button
               type="button"
